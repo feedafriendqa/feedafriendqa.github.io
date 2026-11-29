@@ -4506,6 +4506,7 @@ function renderAssessment(f, children) {
       <div style="display:flex;gap:6px;margin-bottom:4px;">
         <button class="btn-teal btn-sm" onclick="saveAndSendCallDetails()" style="flex:1;">📧 Save Link &amp; Email Family</button>
         <button class="btn-teal btn-sm" onclick="copyCallDetails()" style="flex:0 0 auto;padding:8px 12px;" title="Copy invite details">📋 Copy</button>
+        <button class="btn-teal btn-sm" onclick="whatsAppCallDetails()" style="flex:0 0 auto;padding:8px 12px;background:#25D366;border-color:#25D366;" title="Message the primary contact on WhatsApp (includes the call link and time if filled in)">💬 WhatsApp</button>
       </div>
 
       <fieldset id="a-child-fields" style="border:none;padding:0;margin:0;" ${!assessSelectedChildId?'disabled':''}>
@@ -4801,6 +4802,25 @@ async function copyCallDetails() {
   } catch(e) {
     showToast('⚠️ Could not copy — please copy manually');
   }
+}
+
+// Opens WhatsApp to the primary contact. If a call link / time is filled in, the invite details are included.
+function whatsAppCallDetails() {
+  const f = currentFamily, c = activeChild();
+  const pp = primaryParent(f);
+  const phone = pp ? pp.phone : (f?.father_phone||f?.mother_phone);
+  const zoom = (document.getElementById('a-zoom')?.value||'').trim();
+  const dt = document.getElementById('a-zoom-dt')?.value;
+  const base = waLink(phone, pp?pp.name:(f?.father_name||f?.mother_name), c?(c.preferred_name||c.full_name):'', '');
+  if(!base) { showToast('⚠️ No valid phone number on file for the primary contact'); return; }
+  let extra = '';
+  if(zoom || dt) {
+    const dtF = dt ? new Date(dt).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}) : '';
+    extra = `Your introductory video call${dtF?' is on '+dtF:''}.${zoom?' Link: '+zoom:''}`;
+  }
+  const u = new URL(base);
+  u.searchParams.set('text', u.searchParams.get('text') + extra);
+  window.open(u.toString(), '_blank', 'noopener');
 }
 
 async function saveAndSendCallDetails() {
