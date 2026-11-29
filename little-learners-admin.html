@@ -3340,16 +3340,25 @@ function renderLearners() {
       return text.includes(q);
     });
   }
+  // School Secured children sit in their own tab, not in the year-group classes.
   // Year-group cards (counts reflect the search, so the numbers always match the list)
+  const isSS = c => c.pipeline_status==='school_secured';
+  const ssKids = kids.filter(isSS);
+  const classKids = kids.filter(c=>!isSS(c));
   const counts = {};
-  kids.forEach(c => { const y = learnerYG(c); counts[y] = (counts[y]||0)+1; });
+  classKids.forEach(c => { const y = learnerYG(c); counts[y] = (counts[y]||0)+1; });
   const groups = Object.keys(counts).sort((a,b)=>ygSortKey(a)-ygSortKey(b)||a.localeCompare(b));
-  if(learnersYG!=='all' && !counts[learnersYG]) learnersYG = 'all';
+  if(learnersYG==='school_secured' && !ssKids.length) learnersYG = 'all';
+  if(learnersYG!=='all' && learnersYG!=='school_secured' && !counts[learnersYG]) learnersYG = 'all';
   const cardsEl = document.getElementById('learners-yg-cards');
   if(cardsEl) cardsEl.innerHTML =
-    `<button class="stat-card sc-all ${learnersYG==='all'?'on':''}" onclick="setLearnersYG('all')"><div class="num">${kids.length}</div><div class="lbl">All learners</div></button>` +
-    groups.map(y => `<button class="stat-card sc-yg ${learnersYG===y?'on':''}" onclick="setLearnersYG('${y.replace(/'/g,"\\'")}')"><div class="num">${counts[y]}</div><div class="lbl">${y}</div></button>`).join('');
-  if(learnersYG!=='all') kids = kids.filter(c => learnerYG(c)===learnersYG);
+    `<button class="stat-card sc-all ${learnersYG==='all'?'on':''}" onclick="setLearnersYG('all')"><div class="num">${classKids.length}</div><div class="lbl">All learners</div></button>` +
+    groups.map(y => `<button class="stat-card sc-yg ${learnersYG===y?'on':''}" onclick="setLearnersYG('${y.replace(/'/g,"\\'")}')"><div class="num">${counts[y]}</div><div class="lbl">${y}</div></button>`).join('') +
+    `<button class="stat-card sc-yg ${learnersYG==='school_secured'?'on':''}" onclick="setLearnersYG('school_secured')"><div class="num">${ssKids.length}</div><div class="lbl">🏫 School Secured</div></button>`;
+  // A search looks across everyone, including School Secured; otherwise "All" is the class groups only.
+  kids = learnersYG==='school_secured' ? ssKids
+       : learnersYG==='all' ? (q ? kids : classKids)
+       : classKids.filter(c => learnerYG(c)===learnersYG);
   document.getElementById('learners-count').textContent = kids.length;
   document.getElementById('learners-list').innerHTML = kids.length
     ? kids.map(c => { const f=allFamilies.find(x=>x.id===c.family_id); return f?learnerCardHTML(c,f):''; }).join('')
