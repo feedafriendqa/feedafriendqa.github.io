@@ -414,6 +414,9 @@ header{background:linear-gradient(120deg,var(--forest) 0%,var(--teal) 70%,var(--
 .gsearch .gs-more{font-size:12px;color:#6b7280;margin:6px 4px;}
 .stats .stat.navy{background:linear-gradient(135deg,#1e3a8a,#3b6fd4);color:#fff;}
 .stats .stat:nth-child(5){background:linear-gradient(135deg,#7c5cbf,#a78bdb);}
+.wa-btn{display:inline-block;background:#25D366;color:#fff!important;font-weight:800;font-size:11px;padding:3px 9px;border-radius:12px;text-decoration:none;white-space:nowrap;margin-left:6px;}
+.wa-btn:hover{background:#1ebe5a;}
+.wa-btn.wa-big{font-size:12px;padding:4px 12px;}
 </style>
 </head>
 <body>
@@ -3433,6 +3436,24 @@ function primaryParent(f) {
   };
 }
 
+// WhatsApp link for a parent's phone. Qatar numbers on file are usually 8 digits, so 974 is added;
+// numbers already carrying a country code are left alone. Opens a chat with a short pre-filled greeting.
+function waLink(phone, parentName, childName, handler) {
+  let d = (phone||'').replace(/\D/g,'');
+  if(d.startsWith('00')) d = d.slice(2);
+  if(d.length===8) d = '974'+d;
+  if(d.length<10) return '';
+  const who = (parentName||'').trim();
+  const msg = `Assalamu alaikum${who?' '+who:''}, this is ${handler?handler+' from ':''}Little Learners (Feed a Friend)${childName?' regarding '+childName:''}. `;
+  return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+}
+function waBtnHTML(phone, parentName, childName, handler, big) {
+  const url = waLink(phone, parentName, childName, handler);
+  if(!url) return '';
+  const esc = t => (t||'').replace(/"/g,'&quot;');
+  return `<a class="wa-btn${big?' wa-big':''}" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Message ${esc(parentName)||'parent'} on WhatsApp">💬 WhatsApp</a>`;
+}
+
 // Key information the case handler still needs to collect for this child's case.
 function missingInfo(c, f) {
   const m = [];
@@ -3513,7 +3534,7 @@ function studentTableHTML(list, dupsAll) {
     return `<tr onclick="openProfile('${f.id}','children','${c.id}')">
       <td><div class="ft-name">${c.full_name||'Child'}${icons}${fbStatusByFamily[f.id]==='approved'?' <span class="prog-pill fb-approved" title="Food Box application approved" style="margin-left:4px;">🛡️ ✓ Food Box</span>':''}</div></td>
       <td>${childAgeYears(c)}y${assessedDate?`<div class="ft-sub">Assessed ${assessedDate}</div>`:''}</td>
-      <td><div>${pp&&pp.both?'⭐ ':''}${pp?pp.name:(f.father_name||f.mother_name||'—')}</div><div class="ft-sub">📞 ${(pp?pp.phone:'')||f.father_phone||f.mother_phone||'—'}</div></td>
+      <td><div>${pp&&pp.both?'⭐ ':''}${pp?pp.name:(f.father_name||f.mother_name||'—')}</div><div class="ft-sub">📞 ${(pp?pp.phone:'')||f.father_phone||f.mother_phone||'—'} ${waBtnHTML((pp?pp.phone:'')||f.father_phone||f.mother_phone, pp?pp.name:(f.father_name||f.mother_name), c.preferred_name||c.full_name, '')}</div></td>
       <td>${f.area||'—'}</td>
       <td><div class="ft-flags">${sourceBadgeHTML(f)}</div></td>
       <td><div class="ft-flags">${flags.join('')||'<span style="color:var(--lime);font-weight:800;">✓</span>'}</div></td>
@@ -3576,7 +3597,7 @@ function studentCardHTML(f, c, isDup) {
       <div class="fam-meta">
         <span>🎂 ${childAgeYears(c)}y</span>
         <span>📅 Assessed: ${assessedDate||'—'}</span>
-        ${(()=>{const pp=primaryParent(f); return `<span>${pp&&pp.both?'⭐ ':'👪 '}${pp?pp.name:(f.father_name||f.mother_name||'—')}</span><span>📞 ${(pp?pp.phone:'')||f.father_phone||f.mother_phone||'—'}</span>`;})()}
+        ${(()=>{const pp=primaryParent(f); return `<span>${pp&&pp.both?'⭐ ':'👪 '}${pp?pp.name:(f.father_name||f.mother_name||'—')}</span><span>📞 ${(pp?pp.phone:'')||f.father_phone||f.mother_phone||'—'}</span>${waBtnHTML((pp?pp.phone:'')||f.father_phone||f.mother_phone, pp?pp.name:(f.father_name||f.mother_name), c.preferred_name||c.full_name, '')}`;})()}
         ${f.area?`<span>📍 ${f.area}</span>`:''}
         ${programPillsHTML(f)}
         ${sourceBadgeHTML(f)}
@@ -3918,6 +3939,7 @@ function renderModalHeader() {
     ${parents?`<span>👪 ${parents}</span>`:''}
     ${pp&&pp.both?`<span>⭐ Contact: ${pp.name}</span>`:''}
     ${phone?`<span>📞 ${phone}</span>`:''}
+    ${phone?waBtnHTML(phone, pp?pp.name:(f.father_name||f.mother_name), c?(c.preferred_name||c.full_name):'', '', true):''}
     ${programPillsHTML(f)}
     ${f.assigned_to_name?`<span>👤 ${f.assigned_to_name}</span>`:'<span style="color:rgba(255,255,255,.5);">Unassigned</span>'}
     <span>Ref ${f.urn||'—'}</span>`;
