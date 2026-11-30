@@ -2585,7 +2585,7 @@ function renderPreview(){
 /* ---------- editor ---------- */
 function field(label, html){ return '<label>'+label+'</label>'+html; }
 let OPEN = null;
-const QA = {year:'Y3', qty:1, type:'New set', subs:{}};
+const QA = {year:'Y3', qty:1, type:'New set', subs:{}, pages:{}};
 function renderEditor(){
   const m = S.meta;
   let h = '<h1>Maaref order pack</h1><p class="sub">Build the order, check the preview on the right, then print. Each item gets its own page with QR-coded booklets.</p>';
@@ -2593,7 +2593,7 @@ function renderEditor(){
 
   h += '<div class="card"><h2>Add to order</h2><div class="row"><div>'+field('Year group','<select id="qaYear">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===QA.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select>')+'</div>'+
     '<div>'+field('Qty','<input type="number" min="1" id="qaQty" value="'+esc(QA.qty)+'">')+'</div></div>'+
-    '<label>Booklets (tick the ones needed)</label><div class="books">'+yBooks(QA.year).map(b=>'<div class="book'+(QA.subs[b.subject]?' on':'')+'"><input type="checkbox" data-qasub="'+esc(b.subject)+'"'+(QA.subs[b.subject]?' checked':'')+'><span>'+esc(b.subject)+'</span></div>').join('')+'</div>'+
+    '<label>Booklets (tick the ones needed)</label><div class="books">'+yBooks(QA.year).map(b=>'<div class="book'+(QA.subs[b.subject]?' on':'')+'"><input type="checkbox" data-qasub="'+esc(b.subject)+'"'+(QA.subs[b.subject]?' checked':'')+'><span>'+esc(b.subject)+'</span>'+(QA.subs[b.subject]?'<input type="text" data-qapages="'+esc(b.subject)+'" placeholder="All pages (or e.g. 12-14)" value="'+esc(QA.pages[b.subject]||'')+'">':'<span></span>')+'</div>').join('')+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnQaAdd">+ Add to order</button><button class="small" id="btnQaAll">Tick all</button><button class="small" id="btnQaNone">Clear</button></div></div>';
 
   h += '<div class="card"><h2>Your order ('+S.items.length+(S.items.length===1?' item':' items')+')</h2>';
@@ -2644,6 +2644,7 @@ function refresh(full){ save(); if(full) renderEditor(); renderPreview(); }
 ed.addEventListener('input', e=>{
   const t = e.target, it = findItem(t);
   if(t.id==='qaQty'){ QA.qty = t.value; return; }
+  if(t.dataset.qapages!==undefined){ QA.pages[t.dataset.qapages] = t.value; return; }
   if(t.dataset.meta){ S.meta[t.dataset.meta] = t.value; refresh(false); return; }
   if(t.dataset.link){ const b = CATALOGUE.booklets.find(x=>bKey(x)===t.dataset.link); S.links[t.dataset.link] = (t.value.trim()===('https://drive.google.com/file/d/'+b.id+'/view'))?'':t.value; refresh(false); return; }
   if(!it) return;
@@ -2653,7 +2654,7 @@ ed.addEventListener('input', e=>{
 });
 ed.addEventListener('change', e=>{
   const t = e.target, it = findItem(t);
-  if(t.id==='qaYear'){ QA.year = t.value; QA.subs = {}; renderEditor(); return; }
+  if(t.id==='qaYear'){ QA.year = t.value; QA.subs = {}; QA.pages = {}; renderEditor(); return; }
   if(t.id==='qaType'){ QA.type = t.value; return; }
   if(t.id==='qaQty'){ QA.qty = t.value; return; }
   if(t.dataset.qasub!==undefined){ QA.subs[t.dataset.qasub] = t.checked; renderEditor(); return; }
@@ -2669,10 +2670,10 @@ ed.addEventListener('click', e=>{
   if(t.id==='btnPrint'){ window.print(); return; }
   if(t.id==='btnExample'){ loadExample(); return; }
   if(t.id==='btnQaAll'){ yBooks(QA.year).forEach(b=>QA.subs[b.subject]=true); renderEditor(); return; }
-  if(t.id==='btnQaNone'){ QA.subs={}; renderEditor(); return; }
+  if(t.id==='btnQaNone'){ QA.subs={}; QA.pages={}; renderEditor(); return; }
   if(t.id==='btnQaAdd'){ const on = yBooks(QA.year).filter(b=>QA.subs[b.subject]); if(!on.length){ alert('Tick at least one booklet first.'); return; }
-    const it = newItem(QA.year); it.qty = QA.qty||1; it.type = QA.type; yBooks(QA.year).forEach(b=>{ it.books[b.subject].on = !!QA.subs[b.subject]; });
-    S.items.push(it); QA.subs = {}; OPEN = null; refresh(true); return; }
+    const it = newItem(QA.year); it.qty = QA.qty||1; it.type = QA.type; yBooks(QA.year).forEach(b=>{ it.books[b.subject].on = !!QA.subs[b.subject]; if(QA.subs[b.subject]) it.books[b.subject].pages = (QA.pages[b.subject]||'').trim(); });
+    S.items.push(it); QA.subs = {}; QA.pages = {}; OPEN = null; refresh(true); return; }
   if(t.id==='btnSave'){ const blob = new Blob([JSON.stringify({meta:S.meta,items:S.items,links:S.links,nextId:S.nextId},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='LL-Maaref-order-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if(t.id==='btnOpen'){ document.getElementById('fileOpen').click(); return; }
   if(t.id==='btnClear'){ if(confirm('Clear the whole order? (Rules and links are kept.)')){ S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
