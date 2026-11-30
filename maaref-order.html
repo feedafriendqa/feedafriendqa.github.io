@@ -2458,8 +2458,8 @@ const bKey = b => b.year+'|'+b.subject;
 
 function defaultRules(){
   const r = {};
-  // Single-sided (confirmed by Alliyah): Art and PE for Y1, Y2; Fine Motor only for FS1, FS2 (FS Art, PS & PSED is double-sided).
-  const on = {FS1:['finemotor'],FS2:['finemotor'],Y1:['art','pe'],Y2:['art','pe']};
+  // Single-sided (confirmed by Alliyah): Art for Y1, Y2; Fine Motor for FS1, FS2; any booklet with page selection EXCEPT PE. PE is always double-sided.
+  const on = {FS1:['finemotor'],FS2:['finemotor'],Y1:['art'],Y2:['art']};
   yearOrder.forEach(y=>['art','pe','finemotor'].forEach(t=>{ r[y+'|'+t] = (on[y]||[]).includes(t); }));
   return r;
 }
@@ -2477,7 +2477,7 @@ function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const linkFor = b => (S.links[bKey(b)] && S.links[bKey(b)].trim()) || ('https://drive.google.com/file/d/'+b.id+'/view');
 const isSingleRule = b => !!S.rules[b.year+'|'+b.type];
-const isSingleFor = (it,b) => isSingleRule(b) || partialPages(it,b);
+const isSingleFor = (it,b) => b.type==='pe' ? false : (isSingleRule(b) || partialPages(it,b));
 const partialPages = (it,b) => { const pg=((it.books[b.subject]||{}).pages||'').trim(); return !!pg && !/^all$/i.test(pg); };
 const fmtDate = d => { if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; };
 function qrSvg(text){
