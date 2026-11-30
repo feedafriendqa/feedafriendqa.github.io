@@ -198,6 +198,7 @@ body.lang-ar .icon-card{text-align:right}
   transition:transform .25s ease,box-shadow .25s ease;
 }
 .cta-btn:hover{transform:translateY(-2px);box-shadow:0 20px 48px rgba(217,164,65,.32)}
+#progress-wrap{display:none !important}
 .cta-hint{text-align:center;font-size:11.5px;color:var(--muted-2);font-weight:600;margin-top:12px}
 .cta-hint a{color:var(--amber);font-weight:700;text-decoration:none}
 .cta-btn-green{
@@ -264,16 +265,8 @@ body.lang-ar .icon-card{text-align:right}
     </div>
   </div>
 
-  <div class="dist-date" id="driver-closed-card" style="display:none">
-    <span class="ic">🚚</span>
-    <div>
-      <div class="label" data-en="Driver sign-ups open soon" data-ar="التسجيل كسائق سيُفتح قريباً">Driver sign-ups open soon</div>
-      <div class="date" style="font-size:15px;font-weight:600;line-height:1.5" data-en="We're finalising this month's list of friends. Driver registration will open once sponsorships do. Thank you for your generosity." data-ar="نقوم حالياً بإنهاء قائمة الأصدقاء لهذا الشهر. سيُفتح التسجيل كسائق عند فتح باب الكفالة. شكراً لكرمكم.">We're finalising this month's list of friends. Driver registration will open once sponsorships do. Thank you for your generosity.</div>
-    </div>
-  </div>
-
   <div class="cta-bar">
-    <button class="cta-btn" id="driver-register-btn" onclick="window.location.href='driverreg.html?lang='+(sessionStorage.getItem('faf_lang')||'en')" data-en="Register as a driver →" data-ar="سجّل كسائق متطوع ←">Register as a driver →</button>
+    <button class="cta-btn" onclick="window.location.href='driverreg.html?lang='+(sessionStorage.getItem('faf_lang')||'en')" data-en="Register as a driver →" data-ar="سجّل كسائق متطوع ←">Register as a driver →</button>
     <div class="cta-hint" data-en="Already registered?" data-ar="مسجّل بالفعل؟">Already registered?</div>
     <button class="cta-btn cta-btn-green" onclick="window.location.href='DriverDashboard.html?lang='+(sessionStorage.getItem('faf_lang')||'en')" data-en="Sign in to your dashboard →" data-ar="تسجيل الدخول إلى لوحة التحكم ←">Sign in to your dashboard →</button>
   </div>
@@ -460,29 +453,6 @@ function loadDistributionDate(){
     });
 }
 
-// Closed gate: mirrors foodbox.html. When sponsorships are paused (or the
-// state can't be read) driver registration is hidden; existing drivers can
-// still sign in to their dashboard. Controlled from the admin portal
-// (Distributions tab) via the foodbox_sponsorships_state RPC.
-function applyDriverClosed(){
-  ["progress-wrap"].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display="none"; });
-  var st=document.querySelector(".stats"); if(st) st.style.display="none";
-  var dd=document.querySelector(".dist-date"); if(dd) dd.style.display="none";
-  var sec=document.querySelector(".section"); if(sec) sec.style.display="none";
-  var hint=document.querySelector(".cta-hint"); if(hint) hint.setAttribute("data-en","Already a driver?");
-  var reg=document.getElementById("driver-register-btn"); if(reg) reg.style.display="none";
-  var card=document.getElementById("driver-closed-card"); if(card) card.style.display="flex";
-  setLang(sessionStorage.getItem("faf_lang") || "en");
-}
-(function(){
-  // Hide registration until the state is confirmed open (fail closed).
-  var reg=document.getElementById("driver-register-btn"); if(reg) reg.style.visibility="hidden";
-  if(!window.sbClient){ applyDriverClosed(); return; }
-  window.sbClient.rpc("foodbox_sponsorships_state").then(function(res){
-    if(res.data && res.data.open === true){ if(reg) reg.style.visibility="visible"; }
-    else applyDriverClosed();
-  }).catch(function(){ applyDriverClosed(); });
-})();
 loadDistributionDate();
 </script>
 
