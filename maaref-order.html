@@ -31,6 +31,7 @@ button.danger:hover{background:var(--red-l);border-color:var(--red);color:var(--
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .item{border:1px solid var(--line);border-left:5px solid var(--green);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfdfc}
 .item-head{display:grid;grid-template-columns:auto 1fr 78px;gap:6px;align-items:end}
+.item.sum{display:flex;gap:10px;align-items:center;padding:8px 10px}.item.sum .n{font-weight:700;color:var(--green-d);width:18px}.sumtxt{flex:1;font-size:13px}.sumtxt .qq{color:#555}.sumtxt .pp{color:#b00}.sumbtn{display:flex;gap:4px}
 .yfix{font-weight:700;padding:7px 0;color:var(--green-d)}
 .item-head .n{font-weight:700;font-size:15px;color:var(--green-d);padding-bottom:6px}
 .books{margin-top:8px;display:grid;grid-template-columns:1fr;gap:3px}
@@ -2583,6 +2584,7 @@ function renderPreview(){
 
 /* ---------- editor ---------- */
 function field(label, html){ return '<label>'+label+'</label>'+html; }
+let OPEN = null;
 const QA = {year:'Y3', qty:1, type:'New set', subs:{}};
 function renderEditor(){
   const m = S.meta;
@@ -2594,9 +2596,18 @@ function renderEditor(){
     '<label>Booklets (tick the ones needed)</label><div class="books">'+yBooks(QA.year).map(b=>'<div class="book'+(QA.subs[b.subject]?' on':'')+'"><input type="checkbox" data-qasub="'+esc(b.subject)+'"'+(QA.subs[b.subject]?' checked':'')+'><span>'+esc(b.subject)+'</span></div>').join('')+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnQaAdd">+ Add to order</button><button class="small" id="btnQaAll">Tick all</button><button class="small" id="btnQaNone">Clear</button></div></div>';
 
-  h += '<div class="card"><h2>Items</h2>';
+  h += '<div class="card"><h2>Your order ('+S.items.length+(S.items.length===1?' item':' items')+')</h2>';
+  if(!S.items.length) h += '<div class="hint">Nothing added yet. Use <b>Add to order</b> above.</div>';
   S.items.forEach((it,i)=>{
     const books = yBooks(it.year);
+    if(OPEN!==it.id){
+      const ql = qtyLine(it), sg = selected(it).filter(b=>isSingleFor(it,b)).length;
+      const part = selected(it).filter(b=>partialPages(it,b)).map(b=>b.subject+' p.'+it.books[b.subject].pages).join(', ');
+      h += '<div class="item sum" data-id="'+it.id+'"><div class="n">'+(i+1)+'</div><div class="sumtxt"><b>'+esc(yLabel(it.year))+'</b> · '+esc(summaryText(it))+(part?' <span class="pp">('+esc(part)+')</span>':'')+
+        '<br><span class="qq">'+esc(ql.big)+(ql.small?' '+esc(ql.small):'')+(sg?' · '+sg+' single-sided':'')+'</span></div>'+
+        '<div class="sumbtn"><button class="small" data-act="edit">Edit</button><button class="small danger" data-act="del">Remove</button></div></div>';
+      return;
+    }
     h += '<div class="item" data-id="'+it.id+'"><div class="item-head"><div class="n">'+(i+1)+'</div>'+
       '<div><label>Year group</label><div class="yfix">'+esc(yLabel(it.year))+'</div></div>'+
       '<div><label>Qty</label><input type="number" min="1" data-f="qty" value="'+esc(it.qty)+'"></div></div>';
@@ -2608,10 +2619,10 @@ function renderEditor(){
     }).join('')+'</div>';
     h += '<label>Special instructions (printed on this item\'s page)</label><textarea data-f="special" placeholder="e.g. Print only the pages given. Reprint of damaged copies.">'+esc(it.special)+'</textarea>';
     const iss = issues(it); if(iss.length) h += '<div class="warn">⚠ '+iss.map(esc).join(' ')+'</div>';
-    h += '<div class="item-actions"><button class="small" data-act="all">Complete set</button><button class="small" data-act="none">Clear ticks</button>'+
+    h += '<div class="item-actions"><button class="small primary" data-act="done">✓ Done</button><button class="small" data-act="all">Complete set</button><button class="small" data-act="none">Clear ticks</button>'+
       '<span style="flex:1"></span><button class="small" data-act="up">↑</button><button class="small" data-act="down">↓</button><button class="small" data-act="dup">Duplicate</button><button class="small danger" data-act="del">Remove</button></div></div>';
   });
-  h += '<div class="hint" style="margin:0 0 6px">Use <b>Add to order</b> above to add a year group with only the booklets you need. Type page numbers in the box on the right of a booklet to print only those pages.</div>';
+  h += '<div class="hint" style="margin:0 0 6px">Press <b>Edit</b> on an item to change its booklets, quantity, pages or special instructions.</div>';
   h += '</div>';
 
   h += '<details class="card"><summary style="cursor:pointer;font-weight:700;color:var(--green-d)">Booklet library &amp; QR links ('+CATALOGUE.booklets.length+' files)</summary>'+
@@ -2661,7 +2672,7 @@ ed.addEventListener('click', e=>{
   if(t.id==='btnQaNone'){ QA.subs={}; renderEditor(); return; }
   if(t.id==='btnQaAdd'){ const on = yBooks(QA.year).filter(b=>QA.subs[b.subject]); if(!on.length){ alert('Tick at least one booklet first.'); return; }
     const it = newItem(QA.year); it.qty = QA.qty||1; it.type = QA.type; yBooks(QA.year).forEach(b=>{ it.books[b.subject].on = !!QA.subs[b.subject]; });
-    S.items.push(it); QA.subs = {}; refresh(true); return; }
+    S.items.push(it); QA.subs = {}; OPEN = null; refresh(true); return; }
   if(t.id==='btnSave'){ const blob = new Blob([JSON.stringify({meta:S.meta,items:S.items,links:S.links,nextId:S.nextId},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='LL-Maaref-order-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if(t.id==='btnOpen'){ document.getElementById('fileOpen').click(); return; }
   if(t.id==='btnClear'){ if(confirm('Clear the whole order? (Rules and links are kept.)')){ S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
@@ -2670,12 +2681,14 @@ ed.addEventListener('click', e=>{
   const it = findItem(t); if(!it) return;
   const i = S.items.indexOf(it);
   switch(t.dataset.act){
+    case 'edit': OPEN = it.id; break;
+    case 'done': OPEN = null; break;
     case 'all': yBooks(it.year).forEach(b=>it.books[b.subject]={on:true,pages:(it.books[b.subject]||{}).pages||''}); break;
     case 'none': yBooks(it.year).forEach(b=>it.books[b.subject]={on:false,pages:''}); break;
     case 'up': if(i>0){ S.items.splice(i,1); S.items.splice(i-1,0,it);} break;
     case 'down': if(i<S.items.length-1){ S.items.splice(i,1); S.items.splice(i+1,0,it);} break;
-    case 'dup': { const c = JSON.parse(JSON.stringify(it)); c.id = S.nextId++; S.items.splice(i+1,0,c); break; }
-    case 'del': S.items.splice(i,1); break;
+    case 'dup': { const c = JSON.parse(JSON.stringify(it)); c.id = S.nextId++; S.items.splice(i+1,0,c); OPEN = c.id; break; }
+    case 'del': if(!confirm('Remove item '+(i+1)+' ('+yLabel(it.year)+')?')) return; S.items.splice(i,1); if(OPEN===it.id) OPEN=null; break;
   }
   refresh(true);
 });
