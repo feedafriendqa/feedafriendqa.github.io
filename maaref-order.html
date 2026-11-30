@@ -31,6 +31,7 @@ button.danger:hover{background:var(--red-l);border-color:var(--red);color:var(--
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .item{border:1px solid var(--line);border-left:5px solid var(--green);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfdfc}
 .item-head{display:grid;grid-template-columns:auto 1fr 78px;gap:6px;align-items:end}
+.yfix{font-weight:700;padding:7px 0;color:var(--green-d)}
 .item-head .n{font-weight:700;font-size:15px;color:var(--green-d);padding-bottom:6px}
 .books{margin-top:8px;display:grid;grid-template-columns:1fr;gap:3px}
 .book{display:grid;grid-template-columns:20px 1fr auto 96px;gap:6px;align-items:center;padding:2px 4px;border-radius:5px}
@@ -2597,7 +2598,7 @@ function renderEditor(){
   S.items.forEach((it,i)=>{
     const books = yBooks(it.year);
     h += '<div class="item" data-id="'+it.id+'"><div class="item-head"><div class="n">'+(i+1)+'</div>'+
-      '<div><label>Year group</label><select data-f="year">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===it.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select></div>'+
+      '<div><label>Year group</label><div class="yfix">'+esc(yLabel(it.year))+'</div></div>'+
       '<div><label>Qty</label><input type="number" min="1" data-f="qty" value="'+esc(it.qty)+'"></div></div>';
     h += '<div class="books">'+books.map(b=>{
       const st = it.books[b.subject]||{on:false,pages:''};
@@ -2611,7 +2612,7 @@ function renderEditor(){
       '<span style="flex:1"></span><button class="small" data-act="up">↑</button><button class="small" data-act="down">↓</button><button class="small" data-act="dup">Duplicate</button><button class="small danger" data-act="del">Remove</button></div></div>';
   });
   h += '<div class="hint" style="margin:0 0 6px">Use <b>Add to order</b> above to add a year group with only the booklets you need. Type page numbers in the box on the right of a booklet to print only those pages.</div>';
-  h += '<div class="toolbar">'+CATALOGUE.years.map(y=>'<button class="small" data-add="'+y.key+'">+ '+y.label+'</button>').join('')+'</div></div>';
+  h += '</div>';
 
   h += '<details class="card"><summary style="cursor:pointer;font-weight:700;color:var(--green-d)">Booklet library &amp; QR links ('+CATALOGUE.booklets.length+' files)</summary>'+
     '<p class="hint">Each QR code opens the Drive file below. If a booklet is replaced with a new file, paste the new share link here. Maaref must be able to open the links (share the Booklets folder with them).</p>'+
