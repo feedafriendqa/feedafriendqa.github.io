@@ -30,7 +30,7 @@ button.small{padding:3px 7px;font-size:12px}
 button.danger:hover{background:var(--red-l);border-color:var(--red);color:var(--red)}
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .item{border:1px solid var(--line);border-left:5px solid var(--green);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfdfc}
-.item-head{display:grid;grid-template-columns:auto 1fr 1fr 78px;gap:6px;align-items:end}
+.item-head{display:grid;grid-template-columns:auto 1fr 78px;gap:6px;align-items:end}
 .item-head .n{font-weight:700;font-size:15px;color:var(--green-d);padding-bottom:6px}
 .books{margin-top:8px;display:grid;grid-template-columns:1fr;gap:3px}
 .book{display:grid;grid-template-columns:20px 1fr auto 96px;gap:6px;align-items:center;padding:2px 4px;border-radius:5px}
@@ -2532,7 +2532,7 @@ function summaryPage(){
     const sides = ss.length ? '<span class="ss">SINGLE-SIDED</span> '+esc(ss.join(', ')) + (ss.length<n?'<br>Rest: double-sided':'') : 'Double-sided';
     const only = sel.filter(b=>it.books[b.subject].pages && !/^all$/i.test(it.books[b.subject].pages.trim()))
       .map(b=>'<br><b>'+esc(b.subject)+': ONLY pages '+esc(it.books[b.subject].pages)+'</b>').join('');
-    rows += '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(yLabel(it.year))+'</b></td><td>'+esc(summaryText(it))+'<br><span style="color:#444">'+esc(reasonText(it))+'</span>'+only+'</td><td><b>'+esc(ql.big)+'</b>'+(ql.small?'<br>'+esc(ql.small):'')+'</td><td>'+sides+'</td></tr>';
+    rows += '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(yLabel(it.year))+'</b></td><td>'+esc(summaryText(it))+only+'</td><td><b>'+esc(ql.big)+'</b>'+(ql.small?'<br>'+esc(ql.small):'')+'</td><td>'+sides+'</td></tr>';
   });
   if(!S.items.length) rows = '<tr><td colspan="5" style="text-align:center;color:#777;padding:8mm">No items yet</td></tr>';
   rows += '<tr class="tot"><td colspan="3" style="text-align:right">Total booklets to print</td><td colspan="2">'+total+'</td></tr>';
@@ -2564,7 +2564,7 @@ function itemPage(it,i){
   const spec = (it.special||'').trim();
   return '<div class="page'+(compact?' compact':'')+'">'+pageHeader('Little Learners – Maaref Order Form','Item page · scan the QR code for each booklet')+
     '<div class="ihead"><div class="inum"><small>ITEM</small><b>'+(i+1)+'</b><small>OF '+n+'</small></div>'+
-    '<div class="ititle"><span class="reason">'+esc(reasonText(it))+'</span><div class="y">'+esc(yLabel(it.year))+'</div><div class="d">'+esc(summaryText(it))+'</div></div>'+
+    '<div class="ititle"><div class="y">'+esc(yLabel(it.year))+'</div><div class="d">'+esc(summaryText(it))+'</div></div>'+
     '<div class="qtybox"><small>Quantity to print</small><b>'+esc(ql.big)+'</b>'+(ql.small?'<span>'+esc(ql.small)+'</span>':'')+'</div></div>'+
     rows+
     '<div class="spec'+(spec?'':' none')+'"><div class="h">Special instructions for this item</div><div class="b">'+(spec?esc(spec):'None – print as per the files and the sides shown above.')+'</div></div>'+
@@ -2588,7 +2588,6 @@ function renderEditor(){
 
   h += '<div class="card"><h2>Add to order</h2><div class="row"><div>'+field('Year group','<select id="qaYear">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===QA.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select>')+'</div>'+
     '<div>'+field('Qty','<input type="number" min="1" id="qaQty" value="'+esc(QA.qty)+'">')+'</div></div>'+
-    '<div class="row"><div>'+field('Reason','<select id="qaType">'+TYPES.map(t=>'<option'+(t===QA.type?' selected':'')+'>'+t+'</option>').join('')+'</select>')+'</div><div></div></div>'+
     '<label>Booklets (tick the ones needed)</label><div class="books">'+yBooks(QA.year).map(b=>'<div class="book'+(QA.subs[b.subject]?' on':'')+'"><input type="checkbox" data-qasub="'+esc(b.subject)+'"'+(QA.subs[b.subject]?' checked':'')+'><span>'+esc(b.subject)+'</span></div>').join('')+'</div>'+
     '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnQaAdd">+ Add to order</button><button class="small" id="btnQaAll">Tick all</button><button class="small" id="btnQaNone">Clear</button></div></div>';
 
@@ -2597,7 +2596,6 @@ function renderEditor(){
     const books = yBooks(it.year);
     h += '<div class="item" data-id="'+it.id+'"><div class="item-head"><div class="n">'+(i+1)+'</div>'+
       '<div><label>Year group</label><select data-f="year">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===it.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select></div>'+
-      '<div><label>Reason</label><select data-f="type">'+TYPES.map(t=>'<option'+(t===it.type?' selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
       '<div><label>Qty</label><input type="number" min="1" data-f="qty" value="'+esc(it.qty)+'"></div></div>';
     h += '<div class="books">'+books.map(b=>{
       const st = it.books[b.subject]||{on:false,pages:''};
