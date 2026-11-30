@@ -287,6 +287,7 @@ body.lang-ar .waitlist-row input{text-align:right}
 .stat .l{font-size:9px;font-weight:700;color:var(--muted-2);text-transform:uppercase;letter-spacing:.06em;line-height:1.4;margin-top:4px}
 
 /* ── PLEDGE PROGRESS BAR (under stats) ── */
+body.faf-paused #progress-wrap{display:none !important}
 .progress-wrap{padding:14px 18px 16px;border-top:1px solid var(--line)}
 .progress-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px;gap:10px}
 .progress-top .big{font-family:"Manrope",sans-serif;font-size:13px;font-weight:700;color:var(--ink)}
@@ -660,6 +661,8 @@ var FAF_SPONSORSHIPS_PAUSED = false;  // real state comes from foodbox_sponsorsh
 // flag on the Preferences / Choose-family / Payment pages.
 var FAF_PLEDGE_MODE = false;
 var faf_soldOut = false;
+// Progress bar stays hidden while paused/unavailable; removed once the RPC says open.
+document.body.classList.add("faf-paused");
 
 function setFreq(f){
   giveState.freq = f;
@@ -851,6 +854,7 @@ function checkFamilyAvailability(){
   fafRetry(function(){ return window.sbClient.rpc("foodbox_sponsorships_state"); }, 3).then(function(res){
     var open = !!(res.data && res.data.open === true);
     FAF_SPONSORSHIPS_PAUSED = !open;
+    document.body.classList.toggle("faf-paused", !open);
     if(!open){ applyPausedCopy(); faf_soldOut = true; setLang(sessionStorage.getItem("faf_lang") || "en"); renderGiveCard(); return; }
     if(FAF_PLEDGE_MODE){ faf_soldOut = false; renderGiveCard(); return; }
     // Sold out = nothing left to sponsor, using the SAME count as the headline
