@@ -212,11 +212,13 @@ tr:hover td{background:#fafcfa;}
         <tbody id="bfg-open-tbody"></tbody>
       </table></div>
 
-      <h3 style="font-size:15px;margin:24px 0 8px">Matched</h3>
-      <div class="txn-table-wrap"><table>
-        <thead><tr><th>Sale</th><th>Buyer</th><th>Total</th><th>Matched to</th><th></th></tr></thead>
-        <tbody id="bfg-matched-tbody"></tbody>
-      </table></div>
+      <details id="bfg-matched-details" style="margin:24px 0 8px">
+        <summary style="cursor:pointer;font-size:15px;font-weight:700;margin-bottom:8px">Matched <span id="bfg-matched-count" style="font-weight:500;color:#6b7d73"></span> <span style="font-weight:500;color:#98a89e;font-size:12px">· click to show or hide</span></summary>
+        <div class="txn-table-wrap"><table>
+          <thead><tr><th>Sale</th><th>Buyer</th><th>Total</th><th>Matched to</th><th></th></tr></thead>
+          <tbody id="bfg-matched-tbody"></tbody>
+        </table></div>
+      </details>
 
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 8px;flex-wrap:wrap">
         <h3 style="font-size:15px;margin:0">Receipts</h3>
@@ -811,6 +813,8 @@ function renderBfg(){
   }).join("") : '<tr><td colspan="6" class="empty-note">Nothing waiting. 🎉</td></tr>';
 
   var mrows = matched.slice(0, 60);
+  var mcount = document.getElementById("bfg-matched-count");
+  if (mcount) mcount.textContent = "(" + matched.length + ")";
   document.getElementById("bfg-matched-tbody").innerHTML = mrows.length ? mrows.map(function(x){
     var ln = BFG.lineById[x.matched_bank_line_id];
     var to = ln ? (ln.transaction_date + " · " + bfgQar(ln.amount) + "<br><span style='color:#6b7d73;font-size:12px'>" + escapeHtml(bfgSender(ln.description)) + "</span>") : "—";
