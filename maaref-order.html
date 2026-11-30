@@ -2474,7 +2474,9 @@ function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch
 /* ---------- helpers ---------- */
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const linkFor = b => (S.links[bKey(b)] && S.links[bKey(b)].trim()) || ('https://drive.google.com/file/d/'+b.id+'/view');
-const isSingle = b => !!S.rules[b.year+'|'+b.type];
+const isSingleRule = b => !!S.rules[b.year+'|'+b.type];
+const isSingleFor = (it,b) => isSingleRule(b) || partialPages(it,b);
+const partialPages = (it,b) => { const pg=((it.books[b.subject]||{}).pages||'').trim(); return !!pg && !/^all$/i.test(pg); };
 const fmtDate = d => { if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; };
 function qrSvg(text){
   const q = qrcode(0,'M'); q.addData(text); q.make();
@@ -2528,7 +2530,7 @@ function summaryPage(){
   S.items.forEach((it,i)=>{
     const sel = selected(it), q = +it.qty||0, n = sel.length; total += q*n;
     const ql = qtyLine(it);
-    const ss = sel.filter(isSingle).map(b=>b.subject);
+    const ss = sel.filter(b=>isSingleFor(it,b)).map(b=>b.subject);
     const sides = ss.length ? '<span class="ss">SINGLE-SIDED</span> '+esc(ss.join(', ')) + (ss.length<n?'<br>Rest: double-sided':'') : 'Double-sided';
     const only = sel.filter(b=>it.books[b.subject].pages && !/^all$/i.test(it.books[b.subject].pages.trim()))
       .map(b=>'<br><b>'+esc(b.subject)+': ONLY pages '+esc(it.books[b.subject].pages)+'</b>').join('');
@@ -2537,7 +2539,7 @@ function summaryPage(){
   if(!S.items.length) rows = '<tr><td colspan="5" style="text-align:center;color:#777;padding:8mm">No items yet</td></tr>';
   rows += '<tr class="tot"><td colspan="3" style="text-align:right">Total booklets to print</td><td colspan="2">'+total+'</td></tr>';
   const ssAll = {};
-  S.items.forEach(it=>selected(it).filter(isSingle).forEach(b=>{ ssAll[yLabel(b.year)+' '+b.subject]=1; }));
+  S.items.forEach(it=>selected(it).filter(b=>isSingleFor(it,b)).forEach(b=>{ ssAll[yLabel(b.year)+' '+b.subject]=1; }));
   const ssList = Object.keys(ssAll);
   const ssNote = ssList.length ? '<b>SINGLE-SIDED in this order:</b> '+esc(ssList.join(' · '))+'.<br>' : '';
   return '<div class="page">'+pageHeader('Little Learners – Maaref Order Form','Booklet printing · '+S.items.length+' item'+(S.items.length===1?'':'s')+' · each item has its own page with QR codes')+
@@ -2552,7 +2554,7 @@ function itemPage(it,i){
   const compact = sel.length>5;
   const qrSize = compact ? '22.5mm' : sel.length>3 ? '30mm' : '38mm';
   const rows = sel.map(b=>{
-    const ss = isSingle(b), pg = (it.books[b.subject].pages||'').trim(), partial = pg && !/^all$/i.test(pg);
+    const ss = isSingleFor(it,b), pg = (it.books[b.subject].pages||'').trim(), partial = pg && !/^all$/i.test(pg);
     const url = linkFor(b);
     return '<div class="brow'+(ss?' ss-row':'')+'" style="--qr:'+qrSize+'"><div class="qr">'+qrSvg(url)+'</div>'+
       '<div><div class="subj">'+esc(b.subject)+'</div><div class="fn">Print file: <b>'+esc(b.file)+'</b></div><div class="code">'+esc(yLabel(b.year))+' · '+esc(b.subject)+'</div>'+
@@ -2600,7 +2602,7 @@ function renderEditor(){
     h += '<div class="books">'+books.map(b=>{
       const st = it.books[b.subject]||{on:false,pages:''};
       return '<div class="book'+(st.on?' on':'')+'"><input type="checkbox" data-book="'+esc(b.subject)+'"'+(st.on?' checked':'')+'><span>'+esc(b.subject)+'</span>'+
-        '<span class="tag'+(isSingle(b)?'':' dbl')+'">'+(isSingle(b)?'SINGLE':'double')+'</span>'+
+        '<span class="tag'+(isSingleFor(it,b)?'':' dbl')+'">'+(isSingleFor(it,b)?'SINGLE':'double')+'</span>'+
         (st.on?'<input type="text" data-pages="'+esc(b.subject)+'" placeholder="All pages" value="'+esc(st.pages)+'" title="Leave blank for all pages, or type e.g. 12-14">':'<span></span>')+'</div>';
     }).join('')+'</div>';
     h += '<label>Special instructions (printed on this item\'s page)</label><textarea data-f="special" placeholder="e.g. Print only the pages given. Reprint of damaged copies.">'+esc(it.special)+'</textarea>';
@@ -2635,7 +2637,7 @@ ed.addEventListener('input', e=>{
   if(!it) return;
   if(t.dataset.f==='qty'){ it.qty = t.value; refresh(false); }
   else if(t.dataset.f==='special'){ it.special = t.value; refresh(false); }
-  else if(t.dataset.pages){ it.books[t.dataset.pages].pages = t.value; refresh(false); }
+  else if(t.dataset.pages){ it.books[t.dataset.pages].pages = t.value; const tag = t.parentNode.querySelector('.tag'), b = yBooks(it.year).find(x=>x.subject===t.dataset.pages); if(tag&&b){ const sg=isSingleFor(it,b); tag.className='tag'+(sg?'':' dbl'); tag.textContent=sg?'SINGLE':'double'; } refresh(false); }
 });
 ed.addEventListener('change', e=>{
   const t = e.target, it = findItem(t);
