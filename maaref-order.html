@@ -141,11 +141,22 @@ table.ord tr.tot td{font-weight:800;background:#f1f4f2}
 </style>
 </head>
 <body>
+<div id="gate" style="position:fixed;inset:0;background:#eef1ef;display:flex;align-items:center;justify-content:center;z-index:99">
+  <form id="gateForm" style="background:#fff;border:1px solid #d5dbd8;border-radius:12px;padding:26px;width:min(360px,92vw)">
+    <h2 style="margin:0 0 4px;color:#154c35">Maaref order pack</h2>
+    <p style="margin:0 0 14px;color:#5d6762;font-size:13px">Little Learners admin · sign in with your portal account</p>
+    <label style="font-size:12px;font-weight:700">Email</label><input id="gEmail" type="email" autocomplete="username" required style="width:100%;padding:9px;margin:4px 0 10px;border:1px solid #d5dbd8;border-radius:8px">
+    <label style="font-size:12px;font-weight:700">Password</label><input id="gPass" type="password" autocomplete="current-password" required style="width:100%;padding:9px;margin:4px 0 10px;border:1px solid #d5dbd8;border-radius:8px">
+    <div id="gErr" style="color:#b3261e;font-size:13px;min-height:18px;margin-bottom:8px"></div>
+    <button id="gBtn" class="primary" style="width:100%;padding:10px">Sign in</button>
+  </form>
+</div>
 <div class="app">
   <aside class="editor" id="editor"></aside>
   <main class="preview"><div class="sheet" id="sheet"></div></main>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.min.js"></script>
 <script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -2445,13 +2456,16 @@ var qrcode = function() {
 }));
 </script>
 <script>
-const CATALOGUE = {"years": [{"key": "FS1", "label": "FS1", "kind": "early"}, {"key": "FS2", "label": "FS2", "kind": "early"}, {"key": "Y1", "label": "Year 1", "kind": "main"}, {"key": "Y2", "label": "Year 2", "kind": "main"}, {"key": "Y3", "label": "Year 3", "kind": "main"}, {"key": "Y4", "label": "Year 4", "kind": "main"}, {"key": "Y5", "label": "Year 5", "kind": "main"}, {"key": "Y6", "label": "Year 6", "kind": "main"}], "booklets": [{"year": "FS1", "subject": "Core Subjects", "type": "core", "file": "_LL EY Core (1).pdf", "id": "128XJOalw0moC3_wwZ_sg88ffOg9wmTj_"}, {"year": "FS1", "subject": "Fine Motor", "type": "finemotor", "file": "LL EY Fine Motor (1).pdf", "id": "1ZC7o0C6ZizWUqDMbQcNcCfnOpOVlF30Z"}, {"year": "FS1", "subject": "Art, PS & PSED", "type": "art", "file": "LL EY Art and PE (1).pdf", "id": "1KfBZhl0kpD6hjIXDxYFWf81DeqWqTqR7"}, {"year": "FS2", "subject": "Core Subjects", "type": "core", "file": "LL Reception Core (1).pdf", "id": "1pTppM5OYd8Y80ZgM4sxKeHDF6U8iUgwX"}, {"year": "FS2", "subject": "Fine Motor", "type": "finemotor", "file": "_LL Reception Fine Motor (1).pdf", "id": "14P30B6Ao4CXj5H0IIebrKKfxulwsOEY2"}, {"year": "FS2", "subject": "Art, PS & PSED", "type": "art", "file": "LL Reception ART, PE & PSED (1).pdf", "id": "1K4AOhKNPFN-EqCouKpKy1PkkiFeDyy-w"}, {"year": "Y1", "subject": "English", "type": "core", "file": "ENGLISH Y1", "id": "1MgTBFr7lKDZG5isDjDeL6NhHOUW5aBt9"}, {"year": "Y1", "subject": "Maths", "type": "core", "file": "MATHS Y1", "id": "1tK9vtNWJxQnlWjkBrj9BvTGu-y_1WJpt"}, {"year": "Y1", "subject": "Science", "type": "core", "file": "SCIENCE Y1", "id": "1SqDZn2V-SCzK86EQAnbPL-aCOCm9CwUP"}, {"year": "Y1", "subject": "Geography", "type": "core", "file": "GEOGRAPHY Y1", "id": "1o1WoMeyxmqMethJzSBAV4C2c0q2vpxB4"}, {"year": "Y1", "subject": "History", "type": "core", "file": "HISTORY Y1", "id": "1QU-dvqoL47V-Fy4zF3MSsdZSB421eh5n"}, {"year": "Y1", "subject": "Art", "type": "art", "file": "ART Y1", "id": "1d5c9vvA4GdMNL7jOm494rc79ZSlhDQJm"}, {"year": "Y1", "subject": "PE", "type": "pe", "file": "PE Y1", "id": "1Q1UncLwFoJTRU5eKGYTQGybXiyupmBet"}, {"year": "Y2", "subject": "English", "type": "core", "file": "LL Year 2 ENGLISH (3).pdf", "id": "16YhOc_OnNSH-mKseRg2lVChEKCCSG4RT"}, {"year": "Y2", "subject": "Maths", "type": "core", "file": "LL YEAR 2 - MATHS (1).pdf", "id": "1FwaxVBdvK6flBSyrlnE5E9PDzoUi6Gux"}, {"year": "Y2", "subject": "Science", "type": "core", "file": "LL Year 2 Science (1).pdf", "id": "1KUPx-pqlOkOqsJ_gmqwY8OaVOUjvcvo8"}, {"year": "Y2", "subject": "Geography", "type": "core", "file": "LL Y2 Geo (1).pdf", "id": "1W4qbOqm_A3-asK04hV5EV9-H5DclQqn7"}, {"year": "Y2", "subject": "History", "type": "core", "file": "LL Y2 History.pdf", "id": "1RQq8e5n5Lju8F7qZFNkz6CpMJoz7kSI1"}, {"year": "Y2", "subject": "Art", "type": "art", "file": "LL Y2 Art (1).pdf", "id": "1tK6oPEMDCscVXJLEMPVTbUaAk3GNp4Lk"}, {"year": "Y2", "subject": "PE", "type": "pe", "file": "LL Y2 PE (1).pdf", "id": "1FjHCFc_CW25sKf_xvllzZdHZqqVkW2O6"}, {"year": "Y3", "subject": "English", "type": "core", "file": "LL Y3 English.pdf", "id": "1N5pHQQGhte-E6rF2l4CvLrOsR_oMxHmw"}, {"year": "Y3", "subject": "Maths", "type": "core", "file": "LL Y3 - MATHS.pdf", "id": "1R0Nv3-zCcR0KNqKxrSWeoCbs5IIZA5V9"}, {"year": "Y3", "subject": "Science", "type": "core", "file": "LL Y3 SCIENCE.pdf", "id": "1dW9beFggd0JeRYJHLJHEV6QGahVONEwD"}, {"year": "Y3", "subject": "Geography", "type": "core", "file": "LL Y3 Geo.pdf", "id": "1IA6phSX54HobObNeNuXCv1Bt_98txTu1"}, {"year": "Y3", "subject": "History", "type": "core", "file": "LL Y3 History.pdf", "id": "1OsiiZENnP6jxoMCtgtXSrnQIPbdaeRSY"}, {"year": "Y3", "subject": "Art", "type": "art", "file": "LL Y3 ART.pdf", "id": "11KMAWPAuf-BhB6-Y93wpf_lO6EKbiDpD"}, {"year": "Y3", "subject": "PE", "type": "pe", "file": "LL Y3 PE.pdf", "id": "1Z1vxPI_9GmlVOj8pgJLwmuo5at69AW4Z"}, {"year": "Y4", "subject": "English", "type": "core", "file": "LL Y4 ENG.pdf", "id": "1pj0sOA77e1j6qqyAtRw0bCpkCuWqf4nP"}, {"year": "Y4", "subject": "Maths", "type": "core", "file": "LL Y4 MATH.pdf", "id": "1yrLE6p6-nk4MAast3cG3ad-9sxjKSRT-"}, {"year": "Y4", "subject": "Science", "type": "core", "file": "LL Y4 SCIENCE.pdf", "id": "1rygO1GpptKm6RNMP4T0TDwOIZrLlTEFk"}, {"year": "Y4", "subject": "Geography", "type": "core", "file": "LL Y4 GEO.pdf", "id": "1zhzfzkXCIQiV6PsKu3G15sxrEBOgEmwf"}, {"year": "Y4", "subject": "History", "type": "core", "file": "LL Y4 HISTORY.pdf", "id": "1ZM-lAxc5hncFUiNWHjJ15naazDgfv9w1"}, {"year": "Y4", "subject": "Art", "type": "art", "file": "LL Y4 ART.pdf", "id": "10JQOK3aM2CeHaAHH9ZdLC2qIucU8XVw6"}, {"year": "Y4", "subject": "PE", "type": "pe", "file": "LL Y4 PE.pdf", "id": "1n6jjii4MB0Y3n5I9YTMNhp9CwsAWjxdm"}, {"year": "Y5", "subject": "English", "type": "core", "file": "Y5 ENG.pdf", "id": "1YYR0fPXHlXT3LbJeHc9mVIMM8r9LzA3u"}, {"year": "Y5", "subject": "Maths", "type": "core", "file": "Y5 MATHS.pdf", "id": "17C33IGfj4eSBop4yCs9vN3cskL5UtGk_"}, {"year": "Y5", "subject": "Science", "type": "core", "file": "Y5 SCI.pdf", "id": "1h9DZLTFyHMj4oOBlTMOblC0jxEgD01c3"}, {"year": "Y5", "subject": "Geography", "type": "core", "file": "Y5 GEO.pdf", "id": "1u8F9esHqQ6VMrmPFgstf2ry--q1pYov2"}, {"year": "Y5", "subject": "History", "type": "core", "file": "Y5 HISTORY.pdf", "id": "1xNHhH0QcUQNCuWbHZYeM27mn1ksKKGZj"}, {"year": "Y5", "subject": "Art", "type": "art", "file": "Y5 ART .pdf", "id": "1bUoZ1ezAwzzeefSMUzZYOxYg8knqBgcK"}, {"year": "Y5", "subject": "PE", "type": "pe", "file": "Y5 PE.pdf", "id": "1SLugbBryAGBxiTUBZO4yss8h4-A6lo1h"}, {"year": "Y6", "subject": "English", "type": "core", "file": "Y6 ENG.pdf", "id": "1XK-S_jRdvmarOmAim7JWp46PRKOjUHd-"}, {"year": "Y6", "subject": "Maths", "type": "core", "file": "Y6 MATHS.pdf", "id": "1EY1xGKSm3zIYf_pRl-w0CG_8_tDLLTkc"}, {"year": "Y6", "subject": "Science", "type": "core", "file": "Y6 SCI.pdf", "id": "1d4LbYcpxU7VEz7Tr7a8kxNY_RMkljMIi"}, {"year": "Y6", "subject": "Geography", "type": "core", "file": "Y6 GEO.pdf", "id": "103ZIdeU47mjLrhdJpAxeGghfutTafcYR"}, {"year": "Y6", "subject": "History", "type": "core", "file": "Y6 HIS (1).pd", "id": "165Gu_vz5ETEySatSXzg5n63jrHE4sUgM"}, {"year": "Y6", "subject": "Art", "type": "art", "file": "Y6 ART.pdf", "id": "1g3gmmykt-4LydrtBqfcycEXOefbPj9uj"}, {"year": "Y6", "subject": "PE", "type": "pe", "file": "Y6 PE.pdf", "id": "16kKP6JyHiZN9gLwLXshRIAbXozDOMnxx"}]};
+let CATALOGUE = {"years": [{"key": "FS1", "label": "FS1", "kind": "early"}, {"key": "FS2", "label": "FS2", "kind": "early"}, {"key": "Y1", "label": "Year 1", "kind": "main"}, {"key": "Y2", "label": "Year 2", "kind": "main"}, {"key": "Y3", "label": "Year 3", "kind": "main"}, {"key": "Y4", "label": "Year 4", "kind": "main"}, {"key": "Y5", "label": "Year 5", "kind": "main"}, {"key": "Y6", "label": "Year 6", "kind": "main"}], "booklets": []};
 const STORE_KEY = 'll-maaref-order-v4';
 const TYPES = ['New set','Reprint','Missing from set','Other'];
 const DEFAULT_NOTE = 'Follow the approved booklet files (open each one with the QR code on its item page) for page order, size, colour and all other print specifications.';
 
 /* ---------- state ---------- */
 const yearOrder = CATALOGUE.years.map(y=>y.key);
+const SUPA_URL = 'https://xbxagukdvgyaoqvbqoic.supabase.co';
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhieGFndWtkdmd5YW9xdmJxb2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNDExNDAsImV4cCI6MjA5NTYxNzE0MH0.-NifUdfkr9cZIDDtKNl5aQe9WMZab7l4boAJDAgfb-4";
+const db = window.supabase.createClient(SUPA_URL, SUPA_KEY);
 const yLabel = k => CATALOGUE.years.find(y=>y.key===k).label;
 const yBooks = k => CATALOGUE.booklets.filter(b=>b.year===k);
 const bKey = b => b.year+'|'+b.subject;
@@ -2711,7 +2725,25 @@ function loadExample(){
   refresh(true);
 }
 
-renderEditor(); renderPreview();
+/* ---------- login gate: only Alliyah + Sara can read the booklet list (enforced by the database) ---------- */
+async function enter(){
+  const {data,error} = await db.from('ll_print_catalogue').select('data').eq('id',1).maybeSingle();
+  if(error || !data){ await db.auth.signOut(); return false; }
+  CATALOGUE.booklets = data.data;
+  document.getElementById('gate').style.display = 'none';
+  renderEditor(); renderPreview();
+  return true;
+}
+function gateMsg(m){ document.getElementById('gErr').textContent = m; }
+document.getElementById('gateForm').addEventListener('submit', async e=>{
+  e.preventDefault(); const b = document.getElementById('gBtn'); b.disabled = true; b.textContent = 'Signing in…'; gateMsg('');
+  const {error} = await db.auth.signInWithPassword({email:document.getElementById('gEmail').value.trim(), password:document.getElementById('gPass').value});
+  if(error){ gateMsg('Email or password not recognised.'); }
+  else if(!(await enter())){ gateMsg('This account does not have access to the Maaref order pack.'); }
+  b.disabled = false; b.textContent = 'Sign in';
+});
+async function signOut(){ await db.auth.signOut(); location.reload(); }
+(async()=>{ const {data} = await db.auth.getSession(); if(data && data.session) await enter(); })();
 </script>
 </body>
 </html>
