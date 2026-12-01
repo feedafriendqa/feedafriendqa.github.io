@@ -1611,9 +1611,13 @@ function renderAttendeesForDay() {
     return;
   }
 
-  const awaiting = attendees.filter(a=>a.invite_status!=='confirmed');
-  const confirmedYes = attendees.filter(a=>a.invite_status==='confirmed' && a.attendance==='attended');
-  const confirmedNo = attendees.filter(a=>a.invite_status==='confirmed' && a.attendance==='declined');
+  const isOutingEv = currentAssessDay.event_type==='outing';
+  // Outings record the answer in `commitment` (yes / unsure / no); assessment days use `attendance`.
+  const isYes = a => isOutingEv ? a.commitment==='yes' : a.attendance==='attended';
+  const isNo  = a => isOutingEv ? a.commitment==='no'  : a.attendance==='declined';
+  const awaiting = attendees.filter(a=>a.invite_status!=='confirmed' || (isOutingEv && !isYes(a) && !isNo(a)));
+  const confirmedYes = attendees.filter(a=>a.invite_status==='confirmed' && isYes(a));
+  const confirmedNo = attendees.filter(a=>a.invite_status==='confirmed' && isNo(a));
   const waiting = confirmedYes.filter(a=>a.day_status!=='attended' && a.day_status!=='no_show');
   const arrived = confirmedYes.filter(a=>a.day_status==='attended');
   const noShow = confirmedYes.filter(a=>a.day_status==='no_show');
