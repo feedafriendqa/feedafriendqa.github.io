@@ -157,7 +157,13 @@ async function findFamily(){
   const {data,error} = await db.rpc('find_outing_family',{p_event_id:EVENT_ID,p_qid:qid});
   b.disabled=false;
   if(error){ err('gate-err','Something went wrong. Please try again.'); return; }
-  if(!data||!data.length){ err('gate-err','We could not find an enrolled Little Learner with that number. Try your child\'s QID, a parent\'s QID, or the mobile number you gave us. Only enrolled children aged 4 and over can register. Still stuck, or your child has no QID? Please contact Kelly on 3352 6190 for manual approval.'); return; }
+  if(!data||!data.length){
+    const yy = await db.rpc('check_outing_too_young',{p_event_id:EVENT_ID,p_qid:qid});
+    if(yy.data && yy.data.length){
+      const nm = yy.data.map(x=>x.child_name).join(' and ');
+      err('gate-err','We found '+nm+', but Peter Pan is recommended for ages 4 and over, so children under 4 cannot register for this trip. For any concerns, please contact Kelly on 3352 6190.'); return;
+    }
+    err('gate-err','We could not find an enrolled Little Learner with that number. Try your child\'s QID, a parent\'s QID, or the mobile number you gave us. Only enrolled children aged 4 and over can register. Still stuck, or your child has no QID? Please contact Kelly on 3352 6190 for manual approval.'); return; }
   if(new Set(data.map(k=>k.family_id)).size>1){ err('gate-err','That number is shared by more than one family. Please use your QID number instead, or contact Kelly on 3352 6190.'); return; }
   family = data; renderForm(); show('pg-form');
 }
