@@ -108,6 +108,8 @@ input::placeholder{color:#8aa592 !important;-webkit-text-fill-color:#8aa592;}
     <div class="fg"><label>One mobile number for the day (required)</label><input type="tel" id="phone" inputmode="tel" placeholder="e.g. 5512 3456" autocomplete="tel"><div class="note" style="margin-top:4px">Qatar mobile, 8 digits. One number only.</div></div>
     <div class="fg" id="adult2-wrap" style="display:none"><label>Second parent / guardian (optional, name only)</label><input type="text" id="gname2" placeholder="Leave empty if not coming"></div>
     <div id="sib-rows"></div>
+    <div class="fg" id="email-wrap" style="display:none"><label>Email address (optional)</label><input type="email" id="email" placeholder="So we can send you updates" autocomplete="email" inputmode="email"><div class="note" style="margin-top:4px">We do not have an email for your family yet. Leave empty if you prefer.</div></div>
+    <div id="consent-rows"></div>
   </div>
   <div class="card">
     <div class="rule">Please only say yes if you are 100% coming. Seats are limited and each one you hold is a seat another family cannot have.</div>
@@ -172,9 +174,18 @@ function renderForm(){
 function limits(){
   const kids=[...document.querySelectorAll('.kid:checked')];
   $('adult2-wrap').style.display = kids.length>1?'block':'none';
+  renderConsent(kids);
   const old={}; document.querySelectorAll('.sib-n').forEach(e=>{old[e.dataset.k]={n:e.value,a:e.nextElementSibling.value};});
   $('sib-rows').innerHTML = kids.map(k=>{ const id=k.value, f=family.find(x=>x.attendee_id===id), nm=esc(f.preferred_name||f.child_name), o=old[id]||{n:'',a:''};
     return `<div class="fg"><label>Brother or sister coming with ${nm} (optional)</label><div style="display:flex;gap:8px"><input type="text" class="sib-n" data-k="${id}" placeholder="Name (leave empty if none)" value="${esc(o.n)}" style="flex:2"><select class="sib-a" style="flex:1"><option value="">Age</option>${Array.from({length:14},(_,i)=>`<option value="${i+4}" ${String(i+4)===o.a?'selected':''}>${i+4}</option>`).join('')}</select></div></div>`; }).join('');
+}
+const consent={};
+function setConsent(id,v){ consent[id]=v; document.querySelectorAll('.cons-'+id).forEach(e=>e.classList.toggle('sel',e.dataset.v===v)); }
+function renderConsent(kids){
+  $('email-wrap').style.display = family.length && family[0].has_email===false ? 'block':'none';
+  $('consent-rows').innerHTML = kids.map(k=>{ const id=k.value, f=family.find(x=>x.attendee_id===id); if(f.media_consent) return '';
+    const nm=esc(f.preferred_name||f.child_name);
+    return `<div class="fg"><label>Photo &amp; social media consent for ${nm} (required)</label><div class="note" style="margin-bottom:8px;">By selecting "Yes", you give <b>Feed a Friend</b> and <b>Together for Good</b> permission to photograph or film your child during Little Learners activities, and to use these images on social media, our websites, and in reports to our donors and partners, to support and promote the program. You can withdraw this consent at any time by contacting us.</div><div class="choice-row"><div class="choice cons-${id} ${consent[id]==='Yes'?'sel':''}" data-v="Yes" onclick="setConsent('${id}','Yes')">👍 Yes, I consent</div><div class="choice cons-${id} ${consent[id]==='No'?'sel':''}" data-v="No" onclick="setConsent('${id}','No')">🚫 No, I don't consent</div></div></div>`; }).join('');
 }
 function cleanPhone(raw){
   raw=(raw||'').trim();
@@ -195,6 +206,8 @@ async function submitRsvp(){
     if(!showId) return err('form-err','Please choose a show.');
     if(!$('gname').value.trim()) return err('form-err','Please add the parent or guardian name.');
     if(!cleanPhone($('phone').value)) return err('form-err','Please enter ONE Qatar mobile number: 8 digits, starting with 3, 5, 6 or 7.');
+    for(const k of document.querySelectorAll('.kid:checked')){ const f=family.find(x=>x.attendee_id===k.value); if(!f.media_consent && !consent[k.value]) return err('form-err','Please answer the photo and social media consent question for '+(f.preferred_name||f.child_name)+'.'); }
+    const em=$('email').value.trim(); if(em && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]{2,}$/.test(em)) return err('form-err','That email address does not look right. Please check it, or leave it empty.');
     for(const e of document.querySelectorAll('.sib-n')){ const ag=e.nextElementSibling.value; if(e.value.trim()&&!ag) return err('form-err','Please choose the age of each brother or sister. They must be 4 or over.'); if(!e.value.trim()&&ag) return err('form-err','Please add the name of the brother or sister, or set the age back to "Age".'); }
     if(!$('c-age').checked||!$('c-travel').checked||!$('c-super').checked) return err('form-err','Please tick all three confirmations to book your seats.');
   }
@@ -204,7 +217,7 @@ async function submitRsvp(){
   const b=$('sub-btn'); b.disabled=true;
   const {data,error} = await db.rpc('submit_outing_rsvp',{
     p_event_id:EVENT_ID,p_qid:qid,p_attendee_ids:ids,p_session_id:commit==='yes'?showId:null,p_commitment:commit,
-    p_adults:two?2:1,p_siblings:sibs.length,p_sibling_ages:sibs.map(x=>x.a),p_sibling_details:details,
+    p_consent:Object.fromEntries(ids.filter(i=>consent[i]).map(i=>[i,consent[i]])),p_email:$('email').value.trim()||null,p_adults:two?2:1,p_siblings:sibs.length,p_sibling_ages:sibs.map(x=>x.a),p_sibling_details:details,
     p_guardian_name:$('gname').value.trim(),p_phone:commit==='yes'?cleanPhone($('phone').value):'',p_travel:$('c-travel').checked,p_supervision:$('c-super').checked});
   b.disabled=false;
   if(error||!data){ return err('form-err','Something went wrong. Please try again.'); }
