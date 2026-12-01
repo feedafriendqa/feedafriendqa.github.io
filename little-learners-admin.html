@@ -1331,7 +1331,7 @@ function renderAssessDaysList() {
     el.innerHTML = '<div class="empty"><div class="eicon">📅</div><p>No events yet</p></div>';
     return;
   }
-  const EVENT_TYPE_LABELS = {assessment_day:'🏫 Assessment Day', workshop:'🎨 Workshop', social:'🎉 Social'};
+  const EVENT_TYPE_LABELS = {assessment_day:'🏫 Assessment Day', workshop:'🎨 Workshop', social:'🎉 Social', outing:'🎭 Outing'};
   const archivedCount = allEvents.filter(d=>d.status==='archived').length;
   const shown = allEvents.filter(d => showArchivedEvents || d.status!=='archived');
   const archiveToggle = archivedCount
@@ -2296,9 +2296,12 @@ async function sendAllInvites() {
 }
 
 function copyGenericRsvpLink() {
-  const link = `https://feedafriendqa.github.io/little-learners-rsvp.html?day=${currentAssessDay.id}`;
+  const isOuting = currentAssessDay.event_type==='outing';
+  const link = isOuting
+    ? `https://feedafriendqa.github.io/little-learners-theatre.html?e=${currentAssessDay.id}`
+    : `https://feedafriendqa.github.io/little-learners-rsvp.html?day=${currentAssessDay.id}`;
   navigator.clipboard.writeText(link).then(
-    () => showToast('✅ Link copied — share this with anyone invited to this day. They\'ll enter their child\'s QID to RSVP.'),
+    () => showToast(isOuting ? '✅ Theatre sign-up link copied — share it with enrolled families. They enter a QID to register.' : '✅ Link copied — share this with anyone invited to this day. They\'ll enter their child\'s QID to RSVP.'),
     () => showToast('⚠️ Could not copy — please copy manually: '+link)
   );
 }
@@ -4301,7 +4304,7 @@ async function viewDoc(path) {
 // ── ASSESSMENT ──
 let assessSelectedChildId = '';
 
-const EVENT_TYPE_LABELS_SHORT = {assessment_day:'🏫 Assessment', workshop:'🎨 Workshop', social:'🎉 Social'};
+const EVENT_TYPE_LABELS_SHORT = {assessment_day:'🏫 Assessment', workshop:'🎨 Workshop', social:'🎉 Social', outing:'🎭 Outing'};
 const LEARNER_STATUS_LABELS = {active:'Active', archived:'Archived', graduated:'Graduated', withdrawn:'Withdrawn'};
 
 function toggleArchiveForm(childId) {
