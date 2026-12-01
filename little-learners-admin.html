@@ -1603,8 +1603,18 @@ async function addSelectedToDay() {
   showToast(`✅ Added ${ids.length} child(ren)`);
 }
 
+let outingSessions = {};      // event_id -> [sessions]
+const ticketsOf = a => (a.commitment==='yes' || a.commitment==='unsure') ? 1 + (a.party_adults||0) + (a.party_siblings||0) : 0;
 function renderAttendeesForDay() {
   const el = document.getElementById('adp-attendees');
+  if(currentAssessDay.event_type==='outing' && !outingSessions[currentAssessDay.id]) {
+    const evId = currentAssessDay.id;
+    outingSessions[evId] = [];
+    db.from('ll_event_sessions').select('*').eq('event_id',evId).order('sort_order').then(({data})=>{
+      outingSessions[evId] = data||[];
+      if(currentAssessDay && currentAssessDay.id===evId) renderAttendeesForDay();
+    });
+  }
   const attendees = allEventAttendees.filter(a=>a.event_id===currentAssessDay.id);
   if(!attendees.length) {
     el.innerHTML = '<div class="empty"><div class="eicon">👥</div><p>No children added yet — use the Eligible Children tab.</p></div>';
@@ -1624,6 +1634,15 @@ function renderAttendeesForDay() {
 
   function rsvpMeta(a, fam) {
     const bits = [];
+    if(currentAssessDay.event_type==='outing' && a.commitment) {
+      const ses = (outingSessions[currentAssessDay.id]||[]).find(x=>x.id===a.session_id);
+      const n = ticketsOf(a);
+      if(ses) bits.push(`🎭 <b>${ses.label}</b> · ${ses.session_date} · ${ses.session_time}`);
+      bits.push(`🎟 <b>${n} ticket${n===1?'':'s'}</b> <span style="color:var(--muted);">(1 child${a.party_adults?` + ${a.party_adults} parent`:''}${a.party_siblings?` + ${a.party_siblings} sibling`:''})</span>`);
+      if(a.sibling_details) bits.push(`👧 Sibling: ${a.sibling_details}`);
+      if(a.contact_phone) bits.push(`📞 ${a.contact_phone}`);
+      if(a.commitment==='unsure') bits.push(`<span style="color:var(--coral);font-weight:700;">❓ Not 100% sure</span>`);
+    }
     if(a.attending_guardian_name) bits.push(`👪 ${a.attending_guardian_name}${a.attending_guardian_relation?` (${a.attending_guardian_relation})`:''}`);
     if(a.has_allergies==='Yes') bits.push(`<span style="color:var(--coral);font-weight:700;">⚠️ ${a.allergy_detail||'Allergy (unspecified)'}</span>`);
     if(a.photo_consent) bits.push(`📷 Consent: ${a.photo_consent}`);
@@ -1699,6 +1718,11 @@ function renderAttendeesForDay() {
     </div>
     ${awaiting.map(awaitingCardHTML).join('') || '<div class="empty" style="padding:10px 0;font-size:12.5px;">Everyone has responded</div>'}
 
+    ${isOutingEv ? `<div style="margin:18px 0 0;background:#f2faf4;border-radius:12px;padding:10px 12px;font-size:12.5px;">
+      <div style="font-weight:800;margin-bottom:4px;">🎟 Tickets booked (confirmed 100%)</div>
+      ${(outingSessions[currentAssessDay.id]||[]).map(ss=>{ const t=confirmedYes.filter(a=>a.session_id===ss.id).reduce((n,a)=>n+ticketsOf(a),0); return `<div>${ss.label}: <b>${t}</b> / ${ss.capacity}</div>`; }).join('')}
+      <div style="margin-top:4px;">Total: <b>${confirmedYes.reduce((n,a)=>n+ticketsOf(a),0)}</b></div>
+    </div>` : ''}
     <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:18px 0 8px;">✅ Confirmed — Attending (${confirmedYes.length})</div>
     <div style="display:flex;gap:10px;">
       <div style="flex:1;">
