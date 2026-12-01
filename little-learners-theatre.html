@@ -95,7 +95,7 @@ input::placeholder{color:#8aa592 !important;-webkit-text-fill-color:#8aa592;}
       <input type="text" id="qid" inputmode="numeric" autocomplete="off" placeholder="QID e.g. 29012345678, or mobile 5512 3456"></div>
     <button class="btn-gold" id="gate-btn" onclick="findFamily()">Find my family →</button>
     <div class="err-msg" id="gate-err"></div>
-    <p class="note" style="margin-top:12px;">Only children enrolled in Little Learners, aged 4 and over, can register.</p>
+    <p class="note" style="margin-top:12px;">Only children enrolled in Little Learners, aged 4 and over, can register. For any concerns, contact Kelly on 3352 6190.</p>
   </div>
 </div>
 
@@ -108,7 +108,6 @@ input::placeholder{color:#8aa592 !important;-webkit-text-fill-color:#8aa592;}
     <div class="fg"><label>One mobile number for the day (required)</label><input type="tel" id="phone" inputmode="tel" placeholder="e.g. 5512 3456" autocomplete="tel"><div class="note" style="margin-top:4px">Qatar mobile, 8 digits. One number only.</div></div>
     <div class="fg" id="adult2-wrap" style="display:none"><label>Second parent / guardian (optional, name only)</label><input type="text" id="gname2" placeholder="Leave empty if not coming"></div>
     <div id="sib-rows"></div>
-    <div class="fg" id="qid-wrap" style="display:none"><label>Your QID number (optional)</label><input type="text" id="pqid" inputmode="numeric" placeholder="11 digits" autocomplete="off"><div class="note" style="margin-top:4px">We do not have a QID on your family record yet. Adding one helps us keep your details up to date.</div></div>
     <div class="fg" id="email-wrap" style="display:none"><label>Email address (optional)</label><input type="email" id="email" placeholder="So we can send you updates" autocomplete="email" inputmode="email"><div class="note" style="margin-top:4px">We do not have an email for your family yet. Leave empty if you prefer.</div></div>
     <div id="consent-rows"></div>
   </div>
@@ -158,8 +157,8 @@ async function findFamily(){
   const {data,error} = await db.rpc('find_outing_family',{p_event_id:EVENT_ID,p_qid:qid});
   b.disabled=false;
   if(error){ err('gate-err','Something went wrong. Please try again.'); return; }
-  if(!data||!data.length){ err('gate-err','We could not find an enrolled Little Learner with that number. Try your child\'s QID, a parent\'s QID, or the mobile number you gave us. Only enrolled children aged 4 and over can register. Still stuck? Please contact us on 3086 7777 or Salaam@feedafriend.org.'); return; }
-  if(new Set(data.map(k=>k.family_id)).size>1){ err('gate-err','That number is shared by more than one family. Please use your QID number instead, or contact us on 3086 7777.'); return; }
+  if(!data||!data.length){ err('gate-err','We could not find an enrolled Little Learner with that number. Try your child\'s QID, a parent\'s QID, or the mobile number you gave us. Only enrolled children aged 4 and over can register. Still stuck, or your child has no QID? Please contact Kelly on 3352 6190 for manual approval.'); return; }
+  if(new Set(data.map(k=>k.family_id)).size>1){ err('gate-err','That number is shared by more than one family. Please use your QID number instead, or contact Kelly on 3352 6190.'); return; }
   family = data; renderForm(); show('pg-form');
 }
 function renderForm(){
@@ -184,11 +183,12 @@ function limits(){
 const consent={};
 function setConsent(id,v){ consent[id]=v; document.querySelectorAll('.cons-'+id).forEach(e=>e.classList.toggle('sel',e.dataset.v===v)); }
 function renderConsent(kids){
-  $('qid-wrap').style.display = family.length && family[0].needs_qid ? 'block':'none';
   $('email-wrap').style.display = family.length && family[0].has_email===false ? 'block':'none';
-  $('consent-rows').innerHTML = kids.map(k=>{ const id=k.value, f=family.find(x=>x.attendee_id===id); if(f.media_consent) return '';
+  $('consent-rows').innerHTML = kids.map(k=>{ const id=k.value, f=family.find(x=>x.attendee_id===id); const nm0=esc(f.preferred_name||f.child_name);
+    const qidRow = f.child_qid_missing ? `<div class="fg"><label>${nm0}'s QID number (required)</label><input type="text" id="cq-${id}" class="cq" inputmode="numeric" autocomplete="off" placeholder="11 digits" value="${esc((document.getElementById('cq-'+id)||{}).value||'')}"><div class="note" style="margin-top:4px">We do not have a QID on file for ${nm0}. We need it to complete the record. No QID at all? Please contact Kelly on 3352 6190 for manual approval.</div></div>` : '';
+    if(f.media_consent) return qidRow;
     const nm=esc(f.preferred_name||f.child_name);
-    return `<div class="fg"><label>Photo &amp; social media consent for ${nm} (required)</label><div class="note" style="margin-bottom:8px;">By selecting "Yes", you give <b>Feed a Friend</b> and <b>Together for Good</b> permission to photograph or film your child during Little Learners activities, and to use these images on social media, our websites, and in reports to our donors and partners, to support and promote the program. You can withdraw this consent at any time by contacting us.</div><div class="choice-row"><div class="choice cons-${id} ${consent[id]==='Yes'?'sel':''}" data-v="Yes" onclick="setConsent('${id}','Yes')">👍 Yes, I consent</div><div class="choice cons-${id} ${consent[id]==='No'?'sel':''}" data-v="No" onclick="setConsent('${id}','No')">🚫 No, I don't consent</div></div></div>`; }).join('');
+    return qidRow+`<div class="fg"><label>Photo &amp; social media consent for ${nm} (required)</label><div class="note" style="margin-bottom:8px;">By selecting "Yes", you give <b>Feed a Friend</b> and <b>Together for Good</b> permission to photograph or film your child during Little Learners activities, and to use these images on social media, our websites, and in reports to our donors and partners, to support and promote the program. You can withdraw this consent at any time by contacting us.</div><div class="choice-row"><div class="choice cons-${id} ${consent[id]==='Yes'?'sel':''}" data-v="Yes" onclick="setConsent('${id}','Yes')">👍 Yes, I consent</div><div class="choice cons-${id} ${consent[id]==='No'?'sel':''}" data-v="No" onclick="setConsent('${id}','No')">🚫 No, I don't consent</div></div></div>`; }).join('');
 }
 function cleanPhone(raw){
   raw=(raw||'').trim();
@@ -209,8 +209,8 @@ async function submitRsvp(){
     if(!showId) return err('form-err','Please choose a show.');
     if(!$('gname').value.trim()) return err('form-err','Please add the parent or guardian name.');
     if(!cleanPhone($('phone').value)) return err('form-err','Please enter ONE Qatar mobile number: 8 digits, starting with 3, 5, 6 or 7.');
+    for(const k of document.querySelectorAll('.kid:checked')){ const f0=family.find(x=>x.attendee_id===k.value); if(f0.child_qid_missing && !/^[0-9]{11}$/.test((($('cq-'+k.value)||{}).value||'').replace(/[\s\-]/g,''))) return err('form-err','Please enter the 11-digit QID number for '+(f0.preferred_name||f0.child_name)+'.'); }
     for(const k of document.querySelectorAll('.kid:checked')){ const f=family.find(x=>x.attendee_id===k.value); if(!f.media_consent && !consent[k.value]) return err('form-err','Please answer the photo and social media consent question for '+(f.preferred_name||f.child_name)+'.'); }
-    const pq=$('pqid').value.replace(/[\s\-]/g,''); if(pq && !/^[0-9]{11}$/.test(pq)) return err('form-err','A QID has 11 digits. Please check it, or leave it empty.');
     const em=$('email').value.trim(); if(em && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]{2,}$/.test(em)) return err('form-err','That email address does not look right. Please check it, or leave it empty.');
     for(const e of document.querySelectorAll('.sib-n')){ const ag=e.nextElementSibling.value; if(e.value.trim()&&!ag) return err('form-err','Please choose the age of each brother or sister. They must be 4 or over.'); if(!e.value.trim()&&ag) return err('form-err','Please add the name of the brother or sister, or set the age back to "Age".'); }
     if(!$('c-age').checked||!$('c-travel').checked||!$('c-super').checked) return err('form-err','Please tick all three confirmations to book your seats.');
@@ -221,13 +221,13 @@ async function submitRsvp(){
   const b=$('sub-btn'); b.disabled=true;
   const {data,error} = await db.rpc('submit_outing_rsvp',{
     p_event_id:EVENT_ID,p_qid:qid,p_attendee_ids:ids,p_session_id:commit==='yes'?showId:null,p_commitment:commit,
-    p_consent:Object.fromEntries(ids.filter(i=>consent[i]).map(i=>[i,consent[i]])),p_email:$('email').value.trim()||null,p_provided_qid:$('pqid').value.replace(/[\s\-]/g,'')||null,p_adults:two?2:1,p_siblings:sibs.length,p_sibling_ages:sibs.map(x=>x.a),p_sibling_details:details,
+    p_consent:Object.fromEntries(ids.filter(i=>consent[i]).map(i=>[i,consent[i]])),p_email:$('email').value.trim()||null,p_child_qids:Object.fromEntries(ids.map(i=>[i,($('cq-'+i)||{}).value||'']).filter(x=>x[1])),p_adults:two?2:1,p_siblings:sibs.length,p_sibling_ages:sibs.map(x=>x.a),p_sibling_details:details,
     p_guardian_name:$('gname').value.trim(),p_phone:commit==='yes'?cleanPhone($('phone').value):'',p_travel:$('c-travel').checked,p_supervision:$('c-super').checked});
   b.disabled=false;
   if(error||!data){ return err('form-err','Something went wrong. Please try again.'); }
   if(!data.ok){ if(/seats left/.test(data.error)) init().then(()=>{renderForm();}); return err('form-err',data.error); }
   if(data.status==='yes'){ $('d-icon').textContent='💚'; $('d-h').textContent="Thank you!";
-    $('d-p').innerHTML=`Your entry for <b>${esc(data.session)}</b> is in.<br><br><b>We will let you know within 24 hours if you have been successful.</b><br><br>If you win, remember: make your own travel arrangements to ${esc(ev.location)}, and a parent stays with the children for the whole show. Our team will not supervise children.<br><br><a href="${esc(pinUrl)}" target="_blank" rel="noopener" style="font-weight:800;color:var(--forest);">📍 Open pin location in Google Maps</a><br><br>If your plans change, please tell us as soon as possible so another family can have your seats.`; }
+    $('d-p').innerHTML=`Your entry for <b>${esc(data.session)}</b> is in.<br><br><b>We will let you know within 24 hours if you have been successful.</b><br><br>If you win, remember: make your own travel arrangements to ${esc(ev.location)}, and a parent stays with the children for the whole show. Our team will not supervise children.<br><br><a href="${esc(pinUrl)}" target="_blank" rel="noopener" style="font-weight:800;color:var(--forest);">📍 Open pin location in Google Maps</a><br><br>If your plans change, please tell us as soon as possible so another family can have your seats.<br><br>For any concerns, contact Kelly on 3352 6190.`; }
   else { $('d-icon').textContent='💚'; $('d-h').textContent='Thank you for letting us know'; $('d-p').textContent='We have not held any seats. This has been noted on your child\'s profile and may affect future invitations. If your plans change you can come back to this link while seats remain.'; }
   show('pg-done');
 }
