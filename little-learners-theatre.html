@@ -196,7 +196,8 @@ function scanHtml(id){
   const f=famOf(id); const tok=x=>String(x||'').toLowerCase().split(/\s+/).filter(w=>w.length>2);
   const a=tok(d.name), b=tok(f.child_name); const match=a.some(w=>b.includes(w));
   return `<div class="note" style="margin-top:6px">Read from the card:<br>${d.name?'Name: <b>'+esc(d.name)+'</b><br>':''}${d.nationality?'Nationality: '+esc(d.nationality)+'<br>':''}${d.dob?'Date of birth: '+esc(d.dob)+'<br>':''}${d.expiry?'Expiry: '+esc(d.expiry)+'<br>':''}Please check the QID number below is right.</div>`
-    + (d.name && !match ? `<div class="warn-note" style="margin-top:6px">⚠️ The name on this card does not look like ${esc(f.preferred_name||f.child_name)}. Please make sure you photographed the Little Learner's own QID.</div>`:'');
+    + (d.name ? `<div class="fg" style="margin-top:8px"><label>What do we call ${esc(f.preferred_name||f.child_name)}? (preferred name)</label><input type="text" id="pn-${id}" value="${esc(s.pref!=null?s.pref:(f.preferred_name||f.child_name))}" oninput="scans['${id}'].pref=this.value"><div class="note" style="margin-top:4px">We save the full name exactly as it is on the QID card. This is the name we use day to day.</div></div>` : '')
+    + (d.name && !match ? `<div class="warn-note" style="margin-top:6px">⚠️ The name on this card does not look like ${esc(f.preferred_name||f.child_name)}. Please check you photographed the Little Learner's own QID.</div>`:'');
 }
 async function scanChild(id){
   const s = scans[id] = scans[id]||{};
@@ -221,7 +222,7 @@ async function uploadScans(ids){
     if(!s.paths){ s.paths={}; const t=Date.now();
       for(const side of ['front','back']){ const blob=s[side+'Blob']; if(!blob) continue; const path=f.family_id+'/child_'+f.child_id+'_qid_'+side+'_'+t+'.jpg';
         const {error}=await db.storage.from('ll-documents').upload(path,blob,{upsert:false,contentType:'image/jpeg'}); if(!error) s.paths[side]=path; } }
-    out[id]={nationality:s.data.nationality||null,dob:s.data.dob||null,expiry:s.data.expiry||null,sponsor:s.data.sponsor||null,gender:s.data.gender||null,front_path:s.paths.front||null,back_path:s.paths.back||null};
+    out[id]={name:s.data.name||null,preferred_name:(($('pn-'+id)||{}).value||s.pref||null),nationality:s.data.nationality||null,dob:s.data.dob||null,expiry:s.data.expiry||null,sponsor:s.data.sponsor||null,gender:s.data.gender||null,front_path:s.paths.front||null,back_path:s.paths.back||null};
   }
   return out;
 }
