@@ -2682,7 +2682,8 @@ function tabsHtml(){
 function renderBagEditor(){
   const keepScroll = ed.scrollTop;
   let h = tabsHtml()+'<h1>Assessment Day bags</h1><p class="sub">Each child gets a basic bag, a Junior or Senior kit (by year group) and their year group booklets, all packed inside the bag.</p>';
-  h += '<div class="toolbar"><button class="primary" id="btnPrint">🖨 Print / save as PDF</button><button id="btnSave">💾 Save to file</button><button id="btnOpen">📂 Open saved</button><input type="file" id="fileOpen" accept=".json" style="display:none"><button class="danger" id="btnClear">Clear bags</button></div>';
+  h += evCard();
+  h += '<div class="toolbar"><button class="primary" id="btnPrint">🖨 Print / save as PDF</button><button id="btnSave">💾 Save to file</button><button id="btnOpen">📂 Open from file</button><input type="file" id="fileOpen" accept=".json" style="display:none"><button class="danger" id="btnClear">Clear bags</button></div>';
   h += '<div class="card"><h2>Add bags</h2><div class="row"><div>'+field('Year group','<select id="bgYear">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===BG.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select>')+'</div><div>'+field('Number of bags (children)','<input type="number" min="1" id="bgQty" value="'+esc(BG.qty)+'">')+'</div></div>'+
     '<p class="hint">'+esc(yLabel(BG.year))+' gets the basic bag + <b>'+kitLabel(BG.year)+'</b> + '+yBooks(BG.year).length+' booklets.</p>'+
     '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnBagAdd">+ Add bags</button></div></div>';
@@ -2723,7 +2724,8 @@ function renderEditor(){
   if(MODE==='bags'){ renderBagEditor(); return; }
   const m = S.meta;
   let h = tabsHtml()+'<h1>Booklet order form</h1><p class="sub">Build the order, check the preview on the right, then print. Each item gets its own page with QR-coded booklets.</p>';
-  h += '<div class="toolbar"><button class="primary" id="btnPrint">🖨 Print / save as PDF</button><button id="btnSave">💾 Save order to file</button><button id="btnOpen">📂 Open saved order</button><input type="file" id="fileOpen" accept=".json" style="display:none"><button id="btnExample">Load example order</button><button class="danger" id="btnClear">Clear order</button></div>';
+  h += evCard();
+  h += '<div class="toolbar"><button class="primary" id="btnPrint">🖨 Print / save as PDF</button><button id="btnSave">💾 Save order to file</button><button id="btnOpen">📂 Open from file</button><input type="file" id="fileOpen" accept=".json" style="display:none"><button id="btnExample">Load example order</button><button class="danger" id="btnClear">Clear order</button></div>';
 
   h += '<div class="card"><h2>Add to order</h2><div class="row"><div>'+field('Year group','<select id="qaYear">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===QA.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select>')+'</div>'+
     '<div>'+field('Qty','<input type="number" min="1" id="qaQty" value="'+esc(QA.qty)+'">')+'</div></div>'+
@@ -2777,6 +2779,7 @@ function refresh(full){ save(); if(full) renderEditor(); renderPreview(); }
 
 ed.addEventListener('input', e=>{
   const t = e.target, it = findItem(t);
+  if(t.id==='evSel'){ CUR_EV = t.value; EV_MSG=''; renderEditor(); return; }
   if(t.id==='bgQty'){ BG.qty = t.value; return; }
   if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); saveStockOnline(); return; }
   if(t.dataset.bagqty!==undefined){ const b = S.bags.find(x=>x.id===+t.dataset.bagqty); if(b){ b.qty = t.value; refresh(false); } return; }
@@ -2819,6 +2822,8 @@ ed.addEventListener('click', e=>{
     const it = newItem(QA.year); it.qty = QA.qty||1; it.type = QA.type; yBooks(QA.year).forEach(b=>{ it.books[b.subject].on = !!QA.subs[b.subject]; if(QA.subs[b.subject]) it.books[b.subject].pages = (QA.pages[b.subject]||'').trim(); });
     S.items.push(it); QA.subs = {}; QA.pages = {}; OPEN = null; refresh(true); return; }
   if(t.id==='btnSave'){ const blob = new Blob([JSON.stringify({meta:S.meta,items:S.items,bags:S.bags,stock:S.stock,links:S.links,nextId:S.nextId},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='LL-Maaref-order-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); return; }
+  if(t.id==='btnEvSave'){ saveEvOrder(); return; }
+  if(t.id==='btnEvOpen'){ openEvOrder(); return; }
   if(t.id==='btnOpen'){ document.getElementById('fileOpen').click(); return; }
   if(t.id==='btnClear'){ if(confirm(MODE==='bags'?'Clear all bags?':'Clear the whole order? (Rules and links are kept.)')){ if(MODE==='bags'){ S.bags=[]; if(!STOCK_DB) S.stock={}; } else S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
   if(t.id==='btnResetLinks'){ S.links={}; refresh(true); return; }
@@ -2857,6 +2862,43 @@ function loadExample(){
 
 /* ---------- login gate: only Alliyah + Sara can read the booklet list (enforced by the database) ---------- */
 let STOCK_DB = false, STOCK_T = null;
+let EVENTS = [], SAVED = {}, CUR_EV = '', LOADED_EV = '', EV_MSG = '', EV_BAD = false;
+const fmtD = d => { try{ return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
+function evCard(){
+  if(!EVENTS.length) return '<div class="card"><h2>Assessment Day</h2><p class="hint" style="margin:0">No Assessment Days found on the portal Events tab.</p></div>';
+  const cur = EVENTS.find(e=>e.id===CUR_EV), sv = SAVED[CUR_EV];
+  return '<div class="card"><h2>Assessment Day</h2><p class="hint" style="margin:0 0 8px">Pick the Assessment Day (from the portal Events tab) to save this order under, or to open a saved one. Saving covers the bags and the booklet print order.</p>'+
+    '<select id="evSel"><option value="">Choose an Assessment Day…</option>'+EVENTS.map(e=>'<option value="'+e.id+'"'+(e.id===CUR_EV?' selected':'')+'>'+esc(e.title)+(SAVED[e.id]?'  ✓ saved':'')+'</option>').join('')+'</select>'+
+    '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnEvSave"'+(cur?'':' disabled')+'>💾 Save to this Assessment Day</button><button id="btnEvOpen"'+(sv?'':' disabled')+'>📂 Open saved</button></div>'+
+    '<div class="hint" style="font-weight:700;color:'+(EV_BAD?'#D64545':'#145C30')+'">'+esc(EV_MSG|| (LOADED_EV&&EVENTS.find(e=>e.id===LOADED_EV)?'Editing: '+EVENTS.find(e=>e.id===LOADED_EV).title:'') )+'</div>'+
+    (sv&&CUR_EV?'<div class="hint">Last saved '+esc(fmtD(sv.updated_at))+(sv.updated_by?' by '+esc(sv.updated_by):'')+'</div>':'')+'</div>';
+}
+async function loadEvents(){
+  try{ const r = await db.from('ll_events').select('id,title,event_date,status').eq('event_type','assessment_day').order('event_date',{ascending:false}); if(r && r.data) EVENTS = r.data;
+       const up = EVENTS.find(e=>e.status==='upcoming'); if(up && !CUR_EV) CUR_EV = up.id; }catch(e){}
+  try{ const r = await db.from('ll_print_orders').select('event_id,updated_at,updated_by'); SAVED = {}; (r&&r.data||[]).forEach(x=>{ SAVED[x.event_id]=x; }); }catch(e){}
+}
+async function saveEvOrder(){
+  const ev = EVENTS.find(e=>e.id===CUR_EV); if(!ev) return;
+  if(SAVED[ev.id] && LOADED_EV!==ev.id && !confirm('A saved order already exists for "'+ev.title+'". Replace it with what is on screen now?')) return;
+  EV_MSG='Saving…'; EV_BAD=false; renderEditor();
+  try{ const {data:u} = await db.auth.getUser(); const who=(u&&u.user&&u.user.email)||'';
+    const r = await db.from('ll_print_orders').upsert({event_id:ev.id,event_title:ev.title,event_date:ev.event_date,data:{meta:S.meta,items:S.items,bags:S.bags},updated_at:new Date().toISOString(),updated_by:who},{onConflict:'event_id'});
+    if(r && r.error) throw r.error;
+    LOADED_EV=ev.id; await loadEvents(); EV_MSG='Saved to "'+ev.title+'" ✓'; EV_BAD=false;
+  }catch(e){ EV_MSG='Could not save – check your connection and try again'; EV_BAD=true; }
+  renderEditor();
+}
+async function openEvOrder(){
+  const ev = EVENTS.find(e=>e.id===CUR_EV); if(!ev||!SAVED[ev.id]) return;
+  if((S.items.length||S.bags.length) && LOADED_EV!==ev.id && !confirm('Replace what is on screen with the saved order for "'+ev.title+'"?')) return;
+  try{ const r = await db.from('ll_print_orders').select('data').eq('event_id',ev.id).maybeSingle(); const d = r&&r.data&&r.data.data; if(!d) throw 0;
+    S.meta=d.meta||S.meta; S.items=d.items||[]; S.bags=d.bags||[];
+    S.nextId=1+Math.max(0,...S.items.map(x=>+x.id||0),...S.bags.map(x=>+x.id||0),+S.nextId-1||0);
+    LOADED_EV=ev.id; EV_MSG='Opened "'+ev.title+'"'; EV_BAD=false; OPEN=null; refresh(true); return;
+  }catch(e){ EV_MSG='Could not open the saved order'; EV_BAD=true; }
+  renderEditor();
+}
 function stockStatus(m,bad){ const e=document.getElementById('stockSaved'); if(e){ e.textContent=m; e.style.color=bad?'#D64545':'#145C30'; } }
 function saveStockOnline(){
   if(!STOCK_DB) return; clearTimeout(STOCK_T); stockStatus('Saving…');
@@ -2866,6 +2908,7 @@ async function enter(){
   const {data,error} = await db.from('ll_print_catalogue').select('data').eq('id',1).maybeSingle();
   if(error || !data){ await db.auth.signOut(); return false; }
   CATALOGUE.booklets = data.data;
+  await loadEvents();
   try{ const r = await db.from('ll_print_stock').select('data').eq('id',1).maybeSingle(); if(r && r.data && r.data.data){ S.stock = r.data.data; STOCK_DB = true; } }catch(e){}
   document.getElementById('gate').style.display = 'none';
   renderEditor(); renderPreview();
