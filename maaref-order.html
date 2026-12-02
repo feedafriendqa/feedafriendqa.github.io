@@ -2687,9 +2687,9 @@ function renderBagEditor(){
     '<p class="hint">'+esc(yLabel(BG.year))+' gets the basic bag + <b>'+kitLabel(BG.year)+'</b> + '+yBooks(BG.year).length+' booklets.</p>'+
     '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnBagAdd">+ Add bags</button></div></div>';
   if(S.bags.length){
-    h += '<div class="card"><h2>Stock check – what do we need to buy?</h2><p class="hint" style="margin:0 0 8px">Type what is in the store for each item. The sheet shows what is short. Leave blank if not counted yet. The printed stock check page also has a blank column to count by hand.</p><table class="stk"><tr><th>Item</th><th>Needed</th><th>In stock</th><th></th></tr>'+
+    h += '<div class="card"><h2>Stock check – what do we need to buy?</h2><p class="hint" style="margin:0 0 8px">Your stock counts are saved online for you and Sara. Change a number when stock changes (it saves automatically). The sheet shows what is short.</p><table class="stk"><tr><th>Item</th><th>Needed</th><th>In stock</th><th></th></tr>'+
       bagTotals().map(t=>'<tr><td>'+esc(t.x.n)+'</td><td><b>'+t.n*1+'</b></td><td><input type="number" min="0" data-stock="'+esc(t.x.n)+'" value="'+esc(S.stock[t.x.n]===undefined?'':S.stock[t.x.n])+'" style="width:80px"></td><td data-short="'+esc(t.x.n)+'" class="sh"></td></tr>').join('')+
-      '</table><div class="hint" id="shortSum" style="margin-top:8px;font-size:13px"></div></div>';
+      '</table><div class="hint" id="shortSum" style="margin-top:8px;font-size:13px"></div><div class="hint" id="stockSaved" style="font-weight:700"></div></div>';
   }
   h += '<div class="card"><h2>Bags to pack ('+S.bags.reduce((a,b)=>a+(+b.qty||0),0)+')</h2>';
   if(!S.bags.length) h += '<div class="hint">Nothing added yet. Use <b>Add bags</b> above.</div>';
@@ -2778,7 +2778,7 @@ function refresh(full){ save(); if(full) renderEditor(); renderPreview(); }
 ed.addEventListener('input', e=>{
   const t = e.target, it = findItem(t);
   if(t.id==='bgQty'){ BG.qty = t.value; return; }
-  if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); return; }
+  if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); saveStockOnline(); return; }
   if(t.dataset.bagqty!==undefined){ const b = S.bags.find(x=>x.id===+t.dataset.bagqty); if(b){ b.qty = t.value; refresh(false); } return; }
   if(t.id==='qaQty'){ QA.qty = t.value; return; }
   if(t.dataset.qapages!==undefined){ QA.pages[t.dataset.qapages] = t.value; return; }
@@ -2793,12 +2793,12 @@ ed.addEventListener('change', e=>{
   const t = e.target, it = findItem(t);
   if(t.id==='bgYear'){ BG.year = t.value; renderBagEditor(); return; }
   if(t.id==='bgQty'){ BG.qty = t.value; return; }
-  if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); return; }
+  if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); saveStockOnline(); return; }
   if(t.id==='qaYear'){ QA.year = t.value; QA.subs = {}; QA.pages = {}; renderEditor(); return; }
   if(t.id==='qaType'){ QA.type = t.value; return; }
   if(t.id==='qaQty'){ QA.qty = t.value; return; }
   if(t.dataset.qasub!==undefined){ QA.subs[t.dataset.qasub] = t.checked; renderEditor(); return; }
-  if(t.id==='fileOpen'){ const f=t.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||!d.items||!d.meta) throw 0; S.meta=d.meta; S.items=d.items; S.bags=d.bags||[]; S.stock=d.stock||{}; S.links=d.links||{}; S.nextId=d.nextId||(d.items.reduce((m,x)=>Math.max(m,x.id),0)+1); S.meta.note=DEFAULT_NOTE; refresh(true); }catch(err){ alert('That file is not a saved order.'); } }; r.readAsText(f); return; }
+  if(t.id==='fileOpen'){ const f=t.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||!d.items||!d.meta) throw 0; S.meta=d.meta; S.items=d.items; S.bags=d.bags||[]; if(!STOCK_DB) S.stock=d.stock||{}; S.links=d.links||{}; S.nextId=d.nextId||(d.items.reduce((m,x)=>Math.max(m,x.id),0)+1); S.meta.note=DEFAULT_NOTE; refresh(true); }catch(err){ alert('That file is not a saved order.'); } }; r.readAsText(f); return; }
   if(t.dataset.rule){ S.rules[t.dataset.rule] = t.checked; refresh(true); return; }
   if(!it) return;
   if(t.dataset.f==='year'){ const keep = it; Object.assign(keep, newItem(t.value), {id:keep.id, qty:keep.qty, type:keep.type, special:keep.special}); S.nextId--; refresh(true); }
@@ -2820,7 +2820,7 @@ ed.addEventListener('click', e=>{
     S.items.push(it); QA.subs = {}; QA.pages = {}; OPEN = null; refresh(true); return; }
   if(t.id==='btnSave'){ const blob = new Blob([JSON.stringify({meta:S.meta,items:S.items,bags:S.bags,stock:S.stock,links:S.links,nextId:S.nextId},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='LL-Maaref-order-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if(t.id==='btnOpen'){ document.getElementById('fileOpen').click(); return; }
-  if(t.id==='btnClear'){ if(confirm(MODE==='bags'?'Clear all bags?':'Clear the whole order? (Rules and links are kept.)')){ if(MODE==='bags'){ S.bags=[]; S.stock={}; } else S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
+  if(t.id==='btnClear'){ if(confirm(MODE==='bags'?'Clear all bags?':'Clear the whole order? (Rules and links are kept.)')){ if(MODE==='bags'){ S.bags=[]; if(!STOCK_DB) S.stock={}; } else S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
   if(t.id==='btnResetLinks'){ S.links={}; refresh(true); return; }
   if(t.dataset.add){ S.items.push(newItem(t.dataset.add)); refresh(true); return; }
   const it = findItem(t); if(!it) return;
@@ -2856,10 +2856,17 @@ function loadExample(){
 }
 
 /* ---------- login gate: only Alliyah + Sara can read the booklet list (enforced by the database) ---------- */
+let STOCK_DB = false, STOCK_T = null;
+function stockStatus(m,bad){ const e=document.getElementById('stockSaved'); if(e){ e.textContent=m; e.style.color=bad?'#D64545':'#145C30'; } }
+function saveStockOnline(){
+  if(!STOCK_DB) return; clearTimeout(STOCK_T); stockStatus('Saving…');
+  STOCK_T = setTimeout(async()=>{ try{ const {data:u} = await db.auth.getUser(); const r = await db.from('ll_print_stock').update({data:S.stock, updated_at:new Date().toISOString(), updated_by:(u&&u.user&&u.user.email)||''}).eq('id',1); stockStatus(r&&r.error?'Could not save stock – check your connection':'Stock saved ✓', !!(r&&r.error)); }catch(e){ stockStatus('Could not save stock – check your connection',true); } }, 700);
+}
 async function enter(){
   const {data,error} = await db.from('ll_print_catalogue').select('data').eq('id',1).maybeSingle();
   if(error || !data){ await db.auth.signOut(); return false; }
   CATALOGUE.booklets = data.data;
+  try{ const r = await db.from('ll_print_stock').select('data').eq('id',1).maybeSingle(); if(r && r.data && r.data.data){ S.stock = r.data.data; STOCK_DB = true; } }catch(e){}
   document.getElementById('gate').style.display = 'none';
   renderEditor(); renderPreview();
   return true;
