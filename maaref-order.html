@@ -57,6 +57,8 @@ table.rules td:first-child{text-align:left;font-weight:600}
 table.lib{border-collapse:collapse;width:100%;font-size:11.5px}
 table.lib td{border-bottom:1px solid var(--line);padding:2px 3px}
 table.lib input{font-size:11px;padding:2px 4px}
+.stk{width:100%;border-collapse:collapse;font-size:13px}.stk th{text-align:left;font-size:11px;color:var(--mute);padding:3px 6px}.stk td{padding:3px 6px;border-top:1px solid var(--line,#C8DFC8)}.sh{font-weight:700;font-size:12px;color:var(--mute)}.sh.ok{color:#145C30}.sh.bad{color:#D64545}
+table.ord tr.miss td{background:#fdeaea}
 .hint{font-size:12px;color:var(--mute);margin:6px 0 0}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1;font-size:12.5px}.tabs button.on{background:var(--green-d);border-color:var(--green-d);color:#fff}
 table.ord.bagt td{padding:.7mm 2.5mm;font-size:9.5pt}table.ord.bagt th{padding:1.2mm 2.5mm}
@@ -2497,11 +2499,11 @@ function defaultRules(){
   return r;
 }
 function blankState(){
-  return {meta:{ref:'',orderDate:'',collectionDate:'',preparedBy:'',note:DEFAULT_NOTE}, items:[], bags:[], rules:defaultRules(), links:{}, nextId:1};
+  return {meta:{ref:'',orderDate:'',collectionDate:'',preparedBy:'',note:DEFAULT_NOTE}, items:[], bags:[], stock:{}, rules:defaultRules(), links:{}, nextId:1};
 }
 let S = load();
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(STORE_KEY)); if(s && s.meta && s.items){ s.rules = defaultRules(); s.links = s.links||{}; s.bags = s.bags||[]; return s; } }catch(e){}
+  try{ const s = JSON.parse(localStorage.getItem(STORE_KEY)); if(s && s.meta && s.items){ s.rules = defaultRules(); s.links = s.links||{}; s.bags = s.bags||[]; s.stock = s.stock||{}; return s; } }catch(e){}
   return blankState();
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){} }
@@ -2632,12 +2634,26 @@ function bagTotals(){
   return Object.values(map);
 }
 function bagHeader(sub){ return pageHeader('Assessment Day – Bag Packing', sub); }
+const stockHave = n => (S.stock[n]===undefined||S.stock[n]==='') ? null : (+S.stock[n]||0);
+function updShort(){ document.querySelectorAll('[data-short]').forEach(c=>{ const t=bagTotals().find(x=>x.x.n===c.dataset.short); if(!t){c.textContent='';return;} const need=t.n*1, h=stockHave(t.x.n); if(h===null){c.textContent='not counted';c.className='sh';} else if(h>=need){c.textContent='✓ enough';c.className='sh ok';} else {c.textContent='BUY '+(need-h);c.className='sh bad';} }); const el=document.getElementById('shortSum'); if(el) el.innerHTML=shortSummary(); }
+function shortSummary(){ const ts=bagTotals(); const miss=ts.filter(t=>{const h=stockHave(t.x.n);return h!==null&&h<t.n;}); const unc=ts.filter(t=>stockHave(t.x.n)===null).length; return (miss.length?'<b>'+miss.length+' item'+(miss.length===1?'':'s')+' to buy or find.</b> ':'<b>No shortfalls among counted items.</b> ')+(unc?unc+' not counted yet.':'All counted.'); }
+function bagStockPage(){
+  const ts = bagTotals();
+  const rows = ts.map(t=>{ const h=stockHave(t.x.n), need=t.n; const short = h===null ? null : Math.max(0,need-h);
+    return '<tr'+(short>0?' class="miss"':'')+'><td>'+esc(t.x.n)+'</td><td class="c" style="width:24mm"><b>'+need+'</b></td><td class="c" style="width:28mm">'+(h===null?'':h)+'</td><td class="c" style="width:30mm">'+(short===null?'':(short>0?'<b>BUY '+short+'</b>':'✓'))+'</td></tr>'; }).join('');
+  const total = S.bags.reduce((a,b)=>a+(+b.qty||0),0);
+  return '<div class="page compact">'+bagHeader('Stock check · do this before packing')+
+    '<p style="font-size:9.5pt;margin:0 0 2mm">Needed for <b>'+total+' bags</b>. Count what is in the store, write it in the <b>In stock</b> column, and anything short must be bought before packing day.</p>'+
+    '<table class="ord bagt"><tr><th>Item</th><th>Needed</th><th>In stock</th><th>Short / to buy</th></tr>'+rows+'</table>'+
+    '<div class="sign" style="margin-top:4mm"><div><div class="ln"></div><small>Counted by (name / date)</small></div><div><div class="ln"></div><small>Shopping list sent to (name / date)</small></div></div>'+
+    '<div class="pfoot"><span>Little Learners · Assessment Day bags</span><span>Stock check</span></div></div>';
+}
 function bagSummaryPage(){
   const total = S.bags.reduce((a,b)=>a+(+b.qty||0),0);
   const jr = S.bags.filter(b=>kitOf(b.year)==='junior').reduce((a,b)=>a+(+b.qty||0),0);
   const sr = total - jr;
   let rows = S.bags.map((b,i)=>'<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(yLabel(b.year))+'</b></td><td><b>'+(+b.qty||0)+'</b> bag'+((+b.qty||0)===1?'':'s')+'</td><td>Basic bag + <b>'+kitLabel(b.year)+'</b></td><td>'+yBooks(b.year).length+' booklets ('+esc(yLabel(b.year))+' set)</td></tr>').join('');
-  const stock = bagTotals().map(t=>'<tr><td>'+esc(t.x.n)+'</td><td class="c" style="width:32mm">'+esc(totalFor(t.x,t.n))+'</td><td class="c" style="width:14mm">☐</td></tr>').join('');
+  const stock = bagTotals().map(t=>'<tr><td>'+esc(t.x.n)+'</td><td class="c" style="width:32mm">'+t.n+'</td><td class="c" style="width:14mm">☐</td></tr>').join('');
   return '<div class="page">'+bagHeader('Summary page · one page per year group follows')+
     '<div class="sec">Bags to pack</div><table class="ord"><tr><th>#</th><th>Year group</th><th>Bags</th><th>Each bag contains</th><th>Booklets in each bag</th></tr>'+rows+
     '<tr class="tot"><td colspan="2" style="text-align:right">Total</td><td colspan="3">'+total+' bags · '+jr+' with Junior kit · '+sr+' with Senior kit</td></tr></table>'+
@@ -2670,6 +2686,11 @@ function renderBagEditor(){
   h += '<div class="card"><h2>Add bags</h2><div class="row"><div>'+field('Year group','<select id="bgYear">'+CATALOGUE.years.map(y=>'<option value="'+y.key+'"'+(y.key===BG.year?' selected':'')+'>'+y.label+'</option>').join('')+'</select>')+'</div><div>'+field('Number of bags (children)','<input type="number" min="1" id="bgQty" value="'+esc(BG.qty)+'">')+'</div></div>'+
     '<p class="hint">'+esc(yLabel(BG.year))+' gets the basic bag + <b>'+kitLabel(BG.year)+'</b> + '+yBooks(BG.year).length+' booklets.</p>'+
     '<div class="toolbar" style="margin-top:8px"><button class="primary" id="btnBagAdd">+ Add bags</button></div></div>';
+  if(S.bags.length){
+    h += '<div class="card"><h2>Stock check – what do we need to buy?</h2><p class="hint" style="margin:0 0 8px">Type what is in the store for each item. The sheet shows what is short. Leave blank if not counted yet. The printed stock check page also has a blank column to count by hand.</p><table class="stk"><tr><th>Item</th><th>Needed</th><th>In stock</th><th></th></tr>'+
+      bagTotals().map(t=>'<tr><td>'+esc(t.x.n)+'</td><td><b>'+t.n*1+'</b></td><td><input type="number" min="0" data-stock="'+esc(t.x.n)+'" value="'+esc(S.stock[t.x.n]===undefined?'':S.stock[t.x.n])+'" style="width:80px"></td><td data-short="'+esc(t.x.n)+'" class="sh"></td></tr>').join('')+
+      '</table><div class="hint" id="shortSum" style="margin-top:8px;font-size:13px"></div></div>';
+  }
   h += '<div class="card"><h2>Bags to pack ('+S.bags.reduce((a,b)=>a+(+b.qty||0),0)+')</h2>';
   if(!S.bags.length) h += '<div class="hint">Nothing added yet. Use <b>Add bags</b> above.</div>';
   S.bags.forEach(b=>{
@@ -2679,12 +2700,12 @@ function renderBagEditor(){
     h += '<div class="item sum" data-bid="'+b.id+'"><div class="sumtxt"><b>'+esc(yLabel(b.year))+'</b> · '+kitLabel(b.year)+'<br><span class="qq">basic bag + '+kitLabel(b.year)+' + '+yBooks(b.year).length+' booklets</span>'+warn+'</div><div class="sumbtn"><input type="number" min="1" data-bagqty="'+b.id+'" value="'+esc(b.qty)+'" style="width:70px"><button class="small danger" data-bact="del">Remove</button></div></div>';
   });
   h += '</div>';
-  ed.innerHTML = h; ed.scrollTop = keepScroll;
+  ed.innerHTML = h; ed.scrollTop = keepScroll; updShort();
 }
 const BG = {year:'Y6', qty:1};
 function bagPreview(){
   if(!S.bags.length) return '<div class="page"><div class="hint" style="margin:20mm;font-size:12pt">Add bags on the left to build the packing sheets.</div></div>';
-  return bagSummaryPage()+S.bags.map(bagYearPage).join('');
+  return bagSummaryPage()+bagStockPage()+S.bags.map(bagYearPage).join('');
 }
 
 function renderPreview(){
@@ -2757,6 +2778,7 @@ function refresh(full){ save(); if(full) renderEditor(); renderPreview(); }
 ed.addEventListener('input', e=>{
   const t = e.target, it = findItem(t);
   if(t.id==='bgQty'){ BG.qty = t.value; return; }
+  if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); return; }
   if(t.dataset.bagqty!==undefined){ const b = S.bags.find(x=>x.id===+t.dataset.bagqty); if(b){ b.qty = t.value; refresh(false); } return; }
   if(t.id==='qaQty'){ QA.qty = t.value; return; }
   if(t.dataset.qapages!==undefined){ QA.pages[t.dataset.qapages] = t.value; return; }
@@ -2771,11 +2793,12 @@ ed.addEventListener('change', e=>{
   const t = e.target, it = findItem(t);
   if(t.id==='bgYear'){ BG.year = t.value; renderBagEditor(); return; }
   if(t.id==='bgQty'){ BG.qty = t.value; return; }
+  if(t.dataset.stock!==undefined){ if(t.value==='') delete S.stock[t.dataset.stock]; else S.stock[t.dataset.stock]=t.value; refresh(false); updShort(); return; }
   if(t.id==='qaYear'){ QA.year = t.value; QA.subs = {}; QA.pages = {}; renderEditor(); return; }
   if(t.id==='qaType'){ QA.type = t.value; return; }
   if(t.id==='qaQty'){ QA.qty = t.value; return; }
   if(t.dataset.qasub!==undefined){ QA.subs[t.dataset.qasub] = t.checked; renderEditor(); return; }
-  if(t.id==='fileOpen'){ const f=t.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||!d.items||!d.meta) throw 0; S.meta=d.meta; S.items=d.items; S.bags=d.bags||[]; S.links=d.links||{}; S.nextId=d.nextId||(d.items.reduce((m,x)=>Math.max(m,x.id),0)+1); S.meta.note=DEFAULT_NOTE; refresh(true); }catch(err){ alert('That file is not a saved order.'); } }; r.readAsText(f); return; }
+  if(t.id==='fileOpen'){ const f=t.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||!d.items||!d.meta) throw 0; S.meta=d.meta; S.items=d.items; S.bags=d.bags||[]; S.stock=d.stock||{}; S.links=d.links||{}; S.nextId=d.nextId||(d.items.reduce((m,x)=>Math.max(m,x.id),0)+1); S.meta.note=DEFAULT_NOTE; refresh(true); }catch(err){ alert('That file is not a saved order.'); } }; r.readAsText(f); return; }
   if(t.dataset.rule){ S.rules[t.dataset.rule] = t.checked; refresh(true); return; }
   if(!it) return;
   if(t.dataset.f==='year'){ const keep = it; Object.assign(keep, newItem(t.value), {id:keep.id, qty:keep.qty, type:keep.type, special:keep.special}); S.nextId--; refresh(true); }
@@ -2795,9 +2818,9 @@ ed.addEventListener('click', e=>{
   if(t.id==='btnQaAdd'){ const on = yBooks(QA.year).filter(b=>QA.subs[b.subject]); if(!on.length){ alert('Tick at least one booklet first.'); return; }
     const it = newItem(QA.year); it.qty = QA.qty||1; it.type = QA.type; yBooks(QA.year).forEach(b=>{ it.books[b.subject].on = !!QA.subs[b.subject]; if(QA.subs[b.subject]) it.books[b.subject].pages = (QA.pages[b.subject]||'').trim(); });
     S.items.push(it); QA.subs = {}; QA.pages = {}; OPEN = null; refresh(true); return; }
-  if(t.id==='btnSave'){ const blob = new Blob([JSON.stringify({meta:S.meta,items:S.items,bags:S.bags,links:S.links,nextId:S.nextId},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='LL-Maaref-order-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); return; }
+  if(t.id==='btnSave'){ const blob = new Blob([JSON.stringify({meta:S.meta,items:S.items,bags:S.bags,stock:S.stock,links:S.links,nextId:S.nextId},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='LL-Maaref-order-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if(t.id==='btnOpen'){ document.getElementById('fileOpen').click(); return; }
-  if(t.id==='btnClear'){ if(confirm(MODE==='bags'?'Clear all bags?':'Clear the whole order? (Rules and links are kept.)')){ if(MODE==='bags') S.bags=[]; else S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
+  if(t.id==='btnClear'){ if(confirm(MODE==='bags'?'Clear all bags?':'Clear the whole order? (Rules and links are kept.)')){ if(MODE==='bags'){ S.bags=[]; S.stock={}; } else S.items=[]; S.meta=Object.assign(S.meta,{ref:'',orderDate:'',collectionDate:'',preparedBy:S.meta.preparedBy}); refresh(true);} return; }
   if(t.id==='btnResetLinks'){ S.links={}; refresh(true); return; }
   if(t.dataset.add){ S.items.push(newItem(t.dataset.add)); refresh(true); return; }
   const it = findItem(t); if(!it) return;
