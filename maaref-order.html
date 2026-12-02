@@ -2615,18 +2615,19 @@ let MODE = 'print';
 const JUNIOR_YEARS = ['FS1','FS2','Y1','Y2'];
 const kitOf = y => JUNIOR_YEARS.includes(y) ? 'junior' : 'senior';
 const kitLabel = y => kitOf(y)==='junior' ? 'Junior kit' : 'Senior kit';
-const I = (n,u,w)=>({n,u:u||'',w:w||''});
-const BASIC_ITEMS = [I('LL bag'),I('LL pencil case'),I('Pencil pack'),I('Sharpener'),I('Dice'),I('Stickers'),I('Glue stick'),I('Ruler'),I('English notebook (appropriate ruling)'),I('Maths notebook'),I('Scissors'),I('Coloured pencils'),I('Crayons'),I('Watercolour paint set'),I('Paintbrush'),I('Bean bag'),I('Chalk'),I('Eraser')];
-const KIT_ITEMS = {junior:[I('Play dough','set (3 tubs)','sets')], senior:[I('Science kit'),I('Magnets','set','sets'),I('World map')]};
+const I = (n,pb,tot,m)=>({n,pb:pb||'1',tot:tot||'',m:m||1});
+const BASIC_ITEMS = [I('LL bag'),I('LL pencil case'),I('Pencil pack'),I('Sharpener'),I('Eraser'),I('Ruler'),I('Glue stick'),I('Scissors'),I('Dice'),I('Stickers','1 set'),I('English notebook (appropriate ruling)'),I('Maths notebook'),I('Coloured pencils','1 pack'),I('Watercolour paint set'),I('Bean bags','2 (where stock permits)','',2)];
+const ABACUS = I('Abacus booklets (child\'s year, Y1-Y6)','1 set');
+const KIT_ITEMS = {junior:[I('Play-Doh','1 set (3 tubs if big) or 1 small set'),I('Crayons','1 pack'),I('Chalk','1 pack')], senior:[I('Science kit'),I('Magnets','1 set'),I('World map')]};
 function bagItems(year){
-  const basic = BASIC_ITEMS.map(x=> x.n==='Pencil pack' && (year==='FS1'||year==='FS2') ? I('Pencil pack (JUMBO for FS1/FS2)') : x);
+  const basic = BASIC_ITEMS.concat(year==='FS1'||year==='FS2' ? [] : [ABACUS]);
   return {basic, kit:KIT_ITEMS[kitOf(year)]};
 }
-const perBag = x => x.u ? '1 '+x.u : '1';
-const totalFor = (x,n) => x.w ? n+' '+x.w : String(n);
+const perBag = x => x.pb;
+const totalFor = (x,n) => String(n*x.m);
 function bagTotals(){
   const map = {};
-  S.bags.forEach(b=>{ const q=+b.qty||0; if(!q) return; const bi=bagItems(b.year); bi.basic.concat(bi.kit).forEach(x=>{ const k=x.n; (map[k]=map[k]||{x,n:0}).n += q; }); });
+  S.bags.forEach(b=>{ const q=+b.qty||0; if(!q) return; const bi=bagItems(b.year); bi.basic.concat(bi.kit).forEach(x=>{ const k=x.n; (map[k]=map[k]||{x,n:0}).n += q*x.m; }); });
   return Object.values(map);
 }
 function bagHeader(sub){ return pageHeader('Assessment Day – Bag Packing', sub); }
@@ -2644,7 +2645,7 @@ function bagSummaryPage(){
 }
 function bagYearPage(b,i){
   const q = +b.qty||0, bi = bagItems(b.year), books = yBooks(b.year);
-  const row = x=>'<tr><td>'+esc(x.n)+'</td><td class="c" style="width:30mm">'+esc(perBag(x))+'</td><td class="c" style="width:26mm"><b>'+esc(totalFor(x,q))+'</b></td><td class="c" style="width:12mm">☐</td></tr>';
+  const row = x=>'<tr><td>'+esc(x.n)+'</td><td class="c" style="width:50mm">'+esc(perBag(x))+'</td><td class="c" style="width:26mm"><b>'+esc(totalFor(x,q))+'</b></td><td class="c" style="width:12mm">☐</td></tr>';
   const sub = t=>'<tr class="subr"><td colspan="4">'+t+'</td></tr>';
   let grid=''; const cap=Math.min(q,60); for(let k=1;k<=cap;k++) grid+='<span class="bx">'+k+'</span>'; if(q>cap) grid+='<span class="bx">+'+(q-cap)+'</span>';
   const bookRows = books.map(x=>'<tr><td><b>'+esc(x.subject)+'</b></td><td class="c" style="width:30mm">1</td><td class="c" style="width:26mm"><b>'+q+'</b></td><td class="c" style="width:12mm">☐</td></tr>').join('');
