@@ -2620,7 +2620,8 @@ const BASIC_ITEMS = [I('LL bag'),I('LL pencil case'),I('Pencil pack'),I('Sharpen
 const ABACUS = I('Abacus booklets (child\'s year, Y1-Y6)','1 set');
 const KIT_ITEMS = {junior:[I('Play-Doh','1 set (3 tubs if big) or 1 small set'),I('Crayons','1 pack'),I('Chalk','1 pack')], senior:[I('Science kit'),I('Magnets','1 set'),I('World map')]};
 function bagItems(year){
-  const basic = BASIC_ITEMS.concat(year==='FS1'||year==='FS2' ? [] : [ABACUS]);
+  const fs = year==='FS1'||year==='FS2';
+  const basic = BASIC_ITEMS.map(x=> fs && x.n==='Pencil pack' ? I('Pencil pack (JUMBO for FS1/FS2)') : x).concat(fs ? [] : [ABACUS]);
   return {basic, kit:KIT_ITEMS[kitOf(year)]};
 }
 const perBag = x => x.pb;
