@@ -2864,6 +2864,13 @@ function renderPackTab(f, children) {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-small" onclick="toggleCheckinForm('${c.id}')">📞 Log Check-in</button>
           <button class="btn-small" onclick="toggleBooksCheckedForm('${c.id}')">📖 Books Checked</button>
+          <button class="btn-small" onclick="togglePackDateForm('${c.id}')">✏️ Edit date given</button>
+        </div>
+        <div id="packdate-${c.id}" style="display:none;margin-top:10px;padding-top:10px;border-top:2px solid var(--border);">
+          <div class="af">
+            <div><label>Date pack given</label><input type="date" id="packdate-input-${c.id}" value="${c.pack_given_date ? String(c.pack_given_date).slice(0,10) : ''}"></div>
+            <button class="btn-teal" style="width:100%;" onclick="savePackDate('${c.id}')">💾 Save date</button>
+          </div>
         </div>
         <div id="checkin-${c.id}" style="display:none;margin-top:10px;padding-top:10px;border-top:2px solid var(--border);">
           <div class="af">
@@ -2924,6 +2931,20 @@ function renderPackTab(f, children) {
 function toggleGivePackForm(childId) { const el=document.getElementById('givepack-'+childId); el.style.display = el.style.display==='none'?'block':'none'; }
 function toggleDeclinePackForm(childId) { const el=document.getElementById('declinepack-'+childId); el.style.display = el.style.display==='none'?'block':'none'; }
 function toggleCheckinForm(childId) { const el=document.getElementById('checkin-'+childId); el.style.display = el.style.display==='none'?'block':'none'; }
+function togglePackDateForm(childId) { const el=document.getElementById('packdate-'+childId); el.style.display = el.style.display==='none'?'block':'none'; }
+async function savePackDate(childId) {
+  const val = document.getElementById('packdate-input-'+childId).value;
+  if(!val) { showToast('Pick a date first'); return; }
+  const {error} = await db.from('ll_children').update({ pack_given_date: val }).eq('id',childId);
+  if(error) { showToast('Error: '+error.message); return; }
+  const idx = allChildren.findIndex(c=>c.id===childId);
+  if(idx>=0) allChildren[idx].pack_given_date = val;
+  currentChildren = allChildren.filter(c=>c.family_id===currentFamily.id);
+  await addActivityLog(currentFamily.id, childId, 'note', `Pack given date set to ${val}.`, 'pack_date_edited');
+  renderPackTab(currentFamily, currentChildren);
+  renderActivityLog(currentFamily.id);
+  showToast('✅ Pack date saved');
+}
 function toggleBooksCheckedForm(childId) { const el=document.getElementById('booksck-'+childId); el.style.display = el.style.display==='none'?'block':'none'; }
 
 async function giveLearningPack(childId) {
