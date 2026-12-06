@@ -299,10 +299,12 @@ function suggestPrice(d, cond, ai, prec){
   if(sg.bestseller){ demand = 2; reasons.push("Best seller (title, author or series) – two steps up"+(popular.length?" (also "+popular.join(", ")+")":"")); }
   else if(popular.length){ demand = 1; reasons.push("Popular: "+popular.join(", ")+" – one step up"); }
   else {
-    const extra = d.binding==="hardcover" || (d.page_count && d.page_count>=300) || (d.ratings_count && d.average_rating && d.ratings_count>=50 && d.average_rating>=4.2);
-    if(extra){ demand = 1; reasons.push("Hardcover / long / well-rated by readers – one step up"); }
+    const extra = (d.page_count && d.page_count>=300) || (d.ratings_count && d.average_rating && d.ratings_count>=50 && d.average_rating>=4.2);
+    if(extra){ demand = 1; reasons.push("Long / well-rated by readers – one step up"); }
   }
-  let idx = Math.min(4, base+demand);
+  let hard = 0;
+  if(d.binding==="hardcover"){ hard = 1; reasons.push("Hardback – one extra step up (never above "+LADDER[Math.min(4,base+2)]+" QR for this condition)"); }
+  let idx = Math.min(4, base+2, base+demand+hard);
   let price = LADDER[idx];
   let special = !!sg.collectible || (d.published_year && d.published_year<=1975 && d.binding==="hardcover");
   if(special) reasons.push("Possible first/limited/collectible edition – check and price by hand if so");
