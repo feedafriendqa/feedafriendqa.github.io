@@ -209,6 +209,7 @@ const RULES = [
   {sev:"high",label:"Anti-Qatar / anti-government",re:/\b(anti-?qatar|qatar(?:'s)? (?:regime|dictator\w*)|overthrow (?:the )?(?:government|regime))\b/i},
   {sev:"med",label:"Other-religion content – check it isn't advocacy",re:/\b(bible|gospel|jesus|christian\w*|church\w*|catholic|evangelical|jehovah|mormon|buddhis\w+|hindu\w*|devotional|born again)\b/i},
   {sev:"med",label:"Adult / explicit / gambling content",re:/\b(erotic\w*|sexual(?:ly)? explicit|bdsm|porn\w*|sex scenes?|gambling|casino|poker|nudity|nude)\b/i},
+  {sev:"must",label:"Reproduction / puberty / sex-ed topic – pictures may be graphic for children",re:/\b(reproduct\w*|puberty|sex(?:ual)? (?:education|ed|health)|(?:where|how) (?:do |are )?babies (?:come from|are (?:made|born))|baby[- ]making|conception|pregnan\w*|childbirth|giving birth|anatomy|genitals?|private parts|growing up (?:guide|book)|your changing body|the facts of life)\b/i},
   {sev:"med",label:"Occult / witchcraft theme",re:/\b(witchcraft|wicca|occult|tarot|ouija|astrology|horoscope|fortune.?telling|satan\w*|demon\w*)\b/i},
 ];
 function keywordScreen(d){
@@ -240,6 +241,8 @@ function combineSuitability(d, kw, ai, prec){
   if(exact){
     return {verdict:exact.new_value, source:"admin decision on this exact book", reasons:["An admin already decided this exact ISBN: "+exact.reason], ai, kw};
   }
+  const must = kw.filter(k=>k.sev==="must");
+  must.forEach(k=>reasons.push("Rule check: "+k.label+' (matched "'+k.word+'")'));
   high.forEach(k=>reasons.push("Rule check: "+k.label+' (matched "'+k.word+'")'));
   med.forEach(k=>reasons.push("Rule check: "+k.label+' (matched "'+k.word+'")'));
   if(ai){
@@ -250,10 +253,11 @@ function combineSuitability(d, kw, ai, prec){
     else if(ai.verdict==="sell"){
       if(ai.confidence==="low" || (med.length && ai.confidence!=="high")) verdict="review"; else verdict="sell";
     }
+    if(must.length && verdict==="sell") verdict="review"; // always send reproduction/sex-ed books to an admin
     source = "AI + rule check";
   } else {
     if(high.length) verdict="discard";
-    else if(med.length) verdict="review";
+    else if(med.length||must.length) verdict="review";
     else if(thinMeta(d)) { verdict="review"; reasons.push("Very little information found about this book – check the blurb and flick through it."); }
     else { verdict="sell"; reasons.push("Nothing problematic found in the book's details (rules only – AI check was unavailable). Still give it a quick flick-through."); }
     source = "rule check";
