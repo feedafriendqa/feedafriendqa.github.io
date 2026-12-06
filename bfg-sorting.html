@@ -868,6 +868,46 @@ function Detail({me,row,onClose,onSaved,onResume}){
   );
 }
 
+/* ───────────── BESTSELLER LIST (admin) ───────────── */
+function Bestsellers(){
+  const [rows,setRows]=useState(null); const [q,setQ]=useState(""); const [k,setK]=useState("all");
+  const [nk,setNk]=useState("series"); const [nn,setNn]=useState(""); const [na,setNa]=useState(""); const [err,setErr]=useState(""); const [busy,setBusy]=useState(false);
+  async function load(){ const {data,error} = await sb.from("bfg_bestsellers").select("*").order("kind").order("name").limit(5000); if(error) setErr(error.message); setRows(data||[]); window.__bsList=(data||[]); }
+  useEffect(()=>{load();},[]);
+  async function add(){
+    const name = nn.trim(); if(!name) return; setBusy(true); setErr("");
+    const {error} = await sb.from("bfg_bestsellers").insert({kind:nk,name,author:na.trim()||null,source:"Added by admin"});
+    if(error) setErr(error.code==="23505"?"That one is already on the list.":error.message); else { setNn(""); setNa(""); await load(); }
+    setBusy(false);
+  }
+  async function del(r){ if(!confirm('Remove "'+r.name+'" from the bestseller list?')) return; const {error}=await sb.from("bfg_bestsellers").delete().eq("id",r.id); if(error) setErr(error.message); else load(); }
+  if(!rows) return <Spinner/>;
+  const shown = rows.filter(r=>(k==="all"||r.kind===k) && (!q || norm([r.name,r.author].join(" ")).includes(norm(q))));
+  const KL = {title:"Book",series:"Series",author:"Author"};
+  return (
+    <div>
+      <div className="card">
+        <h2>Bestseller list</h2>
+        <p className="hint">Anything on this list is treated as a best seller when pricing (a book matches by its title, its series, or its author). Add the series and authors you keep seeing. Removing one only affects future books.</p>
+        <div className="row">
+          <select className="inp" value={nk} onChange={e=>setNk(e.target.value)} style={{maxWidth:130}}><option value="series">Series</option><option value="title">Book title</option><option value="author">Author</option></select>
+          <input className="inp" placeholder={nk==="author"?"Author name":nk==="series"?"Series name, e.g. Dog Man":"Exact book title"} value={nn} onChange={e=>setNn(e.target.value)} style={{flex:"2 1 200px"}}/>
+          {nk!=="author" && <input className="inp" placeholder="Author (optional)" value={na} onChange={e=>setNa(e.target.value)} style={{flex:"1 1 150px"}}/>}
+          <button className="btn" disabled={busy||!nn.trim()} onClick={add}>Add</button>
+        </div>
+        {err && <div className="note bad">{err}</div>}
+      </div>
+      <div className="row" style={{margin:"10px 0"}}>
+        <select className="inp" value={k} onChange={e=>setK(e.target.value)} style={{maxWidth:150}}><option value="all">All ({rows.length})</option><option value="series">Series</option><option value="title">Book titles</option><option value="author">Authors</option></select>
+        <input className="inp" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)} style={{flex:"2 1 200px"}}/>
+      </div>
+      <div className="tbl-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Author</th><th>Source</th><th></th></tr></thead>
+        <tbody>{shown.map(r=>(<tr key={r.id}><td><span className="pill">{KL[r.kind]}</span></td><td dir="auto"><b>{r.name}</b></td><td dir="auto">{r.author||"—"}</td><td style={{fontSize:11.5,color:"#5a7060"}}>{r.source||""}</td><td><button className="btn red sm" onClick={()=>del(r)}>Remove</button></td></tr>))}
+          {!shown.length && <tr><td colSpan={5} style={{textAlign:"center",padding:24,color:"#5a7060"}}>Nothing matches.</td></tr>}</tbody></table></div>
+    </div>
+  );
+}
+
 /* ───────────── LEARNING LOG ───────────── */
 function LearningLog({me}){
   const [rows,setRows]=useState(null);
@@ -952,7 +992,7 @@ function App(){
       <p style={{fontSize:14,margin:"12px 0 18px",color:"#5a7060"}}>Your account isn't on the BFG-Sorting team. Ask an admin to add you.</p>
       <div className="login-body"><button onClick={signOut}>Sign out</button></div></div></div>);
   const me = state.me;
-  const tabs = [["process","📖 Process a book"]].concat(me.isAdmin?[["queue","✅ Admin queue"],["team","👥 Team"]]:[]); // Inventory and Learning log hidden for now (components kept, re-add ["inventory",...],["learning",...] to bring back)
+  const tabs = [["process","📖 Process a book"]].concat(me.isAdmin?[["queue","✅ Admin queue"],["bestsellers","⭐ Bestsellers"],["team","👥 Team"]]:[]); // Inventory and Learning log hidden for now (components kept, re-add ["inventory",...],["learning",...] to bring back)
   return (
     <div>
       <div className="topbar">
@@ -963,6 +1003,7 @@ function App(){
       <div className="tabs">{tabs.map(([k,l])=><button key={k} className={"tab"+(tab===k?" active":"")} onClick={()=>setTab(k)}>{l}</button>)}</div>
       <div className="main">
         {tab==="process" && <Wizard me={me} resume={resume} onResumeDone={()=>setResume(null)}/>}
+        {tab==="bestsellers" && <Bestsellers/>}
         {tab==="queue" && <Inventory queue me={me} onResume={r=>{setResume(r);setTab("process");}}/>}
         {tab==="inventory" && <Inventory me={me} onResume={r=>{setResume(r);setTab("process");}}/>}
         {tab==="learning" && <LearningLog me={me}/>}
