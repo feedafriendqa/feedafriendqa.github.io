@@ -293,7 +293,6 @@ function suggestPrice(d, cond, ai, prec){
 
 /* ───────────── sorting ───────────── */
 function pickAge(d, ai){
-  if(d.colour_dot==="red_12plus") return "adult";
   const cats = (d.categories||[]).join(" ").toLowerCase();
   if(/young adult|teen/.test(cats)) return "adult";
   if(/juvenile|children|picture book|board book|early reader|toddler|baby|kids/.test(cats)) return "children";
@@ -558,10 +557,14 @@ function Wizard({me,resume,onResumeDone,goInventory}){
             <div><label className="lbl">Year</label><input className="inp" inputMode="numeric" value={d.published_year||""} onChange={e=>set("published_year",parseInt(e.target.value)||null)}/></div>
             <div><label className="lbl">Pages</label><input className="inp" inputMode="numeric" value={d.page_count||""} onChange={e=>set("page_count",parseInt(e.target.value)||null)}/></div>
           </div>
-          <label className="lbl">Blurb / description (paste the back-cover text if nothing was found)</label>
-          <textarea className="inp" rows={3} dir="auto" value={d.description} onChange={e=>set("description",e.target.value)}/>
-          <label className="lbl">Subjects (comma separated)</label>
-          <input className="inp" value={(d.categories||[]).join(", ")} onChange={e=>set("categories",e.target.value.split(",").map(s=>s.trim()).filter(Boolean))}/>
+          <details style={{marginTop:12}} open={!d.description && !(d.categories||[]).length && d.meta_source==="manual"}>
+            <summary style={{cursor:"pointer",fontSize:13,fontWeight:800,color:"#5a7060"}}>Optional: blurb &amp; subjects (only useful if the scan found nothing, e.g. no barcode)</summary>
+            <p className="hint" style={{marginTop:6}}>These help the suitability check. Paste the back-cover text if you have it – otherwise leave blank.</p>
+            <label className="lbl">Blurb / description</label>
+            <textarea className="inp" rows={3} dir="auto" value={d.description} onChange={e=>set("description",e.target.value)}/>
+            <label className="lbl">Subjects (comma separated)</label>
+            <input className="inp" value={(d.categories||[]).join(", ")} onChange={e=>set("categories",e.target.value.split(",").map(s=>s.trim()).filter(Boolean))}/>
+          </details>
           <label className="chk" style={{marginTop:12}}><input type="checkbox" checked={useAI} onChange={e=>setUseAI(e.target.checked)}/><span>Use the AI check as well as the rules <span style={{fontWeight:600,color:"#5a7060"}}>(recommended – costs a fraction of a penny per book)</span></span></label>
           <div style={{textAlign:"right",marginTop:10}}><button className="btn" disabled={!d.title.trim()} onClick={()=>{setA(null);setStep(1);}}>Check suitability →</button></div>
         </div>)}
@@ -631,25 +634,17 @@ function Wizard({me,resume,onResumeDone,goInventory}){
     </div>
   );
 
-  /* ---- STEP 3: prep (follows the Feed a Friend "Book Sorting" volunteer guide) ---- */
+  /* ---- STEP 3: prep ---- */
   if(step===3) return (
     <div>{stepper}
       <div className="card">
         <h2>3 · Preparation</h2>
-        <p className="hint">Go through each check. Tick when it's done, or when there was nothing to do.</p>
-        <Chk on={d.prep_stamps} onChange={v=>set("prep_stamps",v)}><b>Library / school stamp covered.</b> Cover the stamp on the first page with a white sticker. If it shows through, add a second sticker on top.</Chk>
-        <Chk on={d.plastic_ok} onChange={v=>set("plastic_ok",v)}><b>Plastic cover checked.</b> Ripped or peeling → remove ALL of the clear plastic. In good condition → leave it on.</Chk>
-        <label className="lbl">Coloured dot on the bottom of the spine</label>
-        <div className="tiles">
-          <button className={"tile"+(d.colour_dot==="none"?" on":"")} onClick={()=>set("colour_dot","none")}><b>No dot</b><span>Nothing to do.</span></button>
-          <button className={"tile"+(d.colour_dot==="removed"?" on":"")} onClick={()=>set("colour_dot","removed")}><b>Blue / yellow / green dot</b><span>Removed it.</span></button>
-          <button className={"tile"+(d.colour_dot==="red_12plus"?" on":"")} onClick={()=>set("colour_dot","red_12plus")}><b>Red dot (12+)</b><span>KEEP it – do not remove the age warning. Sorts as Adults (12+).</span></button>
-        </div>
-        <div style={{height:8}}/>
-        <Chk on={d.prep_stickers} onChange={v=>set("prep_stickers",v)}><b>Labels and stickers removed.</b> White spine label (letters or numbers like “F KIN”) peeled off slowly, and any school/library sticker on the back cover removed or covered with a large white sticker.</Chk>
+        <p className="hint">Tick each once it's done, or if there was nothing to do.</p>
+        <Chk on={d.prep_stickers} onChange={v=>{set("prep_stickers",v);set("prep_stamps",v);}}><b>Library / school stamps, stickers and labels removed or covered.</b> Cover stamps with a white sticker (twice if it shows through). Peel off the white spine label and any back-cover sticker.</Chk>
+        <Chk on={d.plastic_ok} onChange={v=>set("plastic_ok",v)}><b>Plastic cover checked.</b> Ripped or peeling → remove ALL of it. In good condition → leave it on.</Chk>
         <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14}}>
           <button className="btn ghost" onClick={()=>setStep(2)}>← Back</button>
-          <button className="btn" disabled={!(d.prep_stamps&&d.plastic_ok&&d.prep_stickers&&d.colour_dot)} onClick={()=>setStep(4)}>Next: stamp →</button>
+          <button className="btn" disabled={!(d.prep_stickers&&d.plastic_ok)} onClick={()=>setStep(4)}>Next: stamp →</button>
         </div>
       </div>
     </div>
