@@ -109,3 +109,6 @@ revoke execute on function public.bfg_is_admin() from anon, public;
 revoke execute on function public.bfg_is_staff() from anon, public;
 grant execute on function public.bfg_is_admin() to authenticated;
 grant execute on function public.bfg_is_staff() to authenticated;
+
+-- who submitted the book (shown in the admin queue)
+alter table public.bfg_stock add column if not exists created_by_name text;
