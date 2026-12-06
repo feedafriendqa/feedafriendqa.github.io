@@ -267,6 +267,19 @@ function combineSuitability(d, kw, ai, prec){
 }
 
 /* ───────────── price ───────────── */
+/* known bestsellers (table bfg_bestsellers: titles, series, authors – admins can add rows) */
+function bestsellerHit(d){
+  const L = window.__bsList||[]; if(!L.length) return null;
+  const sp = x => " "+norm(String(x||"")).replace(/[^\p{L}\p{N}]+/gu," ").trim()+" ";
+  const t = sp(d.title), se = sp(d.series), a = sp(d.author);
+  for(const r of L){
+    const n = sp(r.name); if(n.trim().length<4) continue;
+    if(r.kind==="title"){ const words = n.trim().split(" ").length; if(t===n || (words>1 && t.startsWith(n))) return r; }
+    else if(r.kind==="series"){ if(t.includes(n) || se.includes(n)) return r; }
+    else if(r.kind==="author"){ if(a.includes(n)) return r; }
+  }
+  return null;
+}
 function suggestPrice(d, cond, ai, prec){
   // Calibrated on Jaffrin's re-pricing of 15 books (Dec 2026):
   // Like new: bestseller 20, popular series/subject/award/notable author 15, otherwise 10.
@@ -274,7 +287,9 @@ function suggestPrice(d, cond, ai, prec){
   const reasons = [];
   const base = {acceptable:0,good:1,like_new:2}[cond]||0;
   reasons.push("Condition: "+(CONDITIONS[cond]||{}).label+" (starts at "+LADDER[base]+" QR)");
-  const sg = (ai&&ai.signals)||{};
+  const sg = {...((ai&&ai.signals)||{})};
+  const hit = bestsellerHit(d);
+  if(hit && !sg.bestseller){ sg.bestseller = true; reasons.push("On the bestseller list ("+hit.kind+": "+hit.name+")"); }
   const popular = [];
   if(sg.award_winning) popular.push("award-winning");
   if(sg.popular_series) popular.push("popular series");
@@ -920,6 +935,7 @@ function App(){
     let staff = isAdmin;
     if(!isAdmin){ const {data:t} = await sb.from("bfg_stock_team").select("user_id").eq("user_id",uid).maybeSingle(); staff = !!t; }
     if(!staff){ setState({loading:false,session,me:null,denied:true}); return; }
+    try{ const {data:bs} = await sb.from("bfg_bestsellers").select("kind,name,author").limit(5000); window.__bsList = bs||[]; }catch(e){ window.__bsList = []; }
     setState({loading:false,session,me:{isAdmin,name:(p&&p.first_name)||"there",fullName:(p&&[p.first_name,p.surname].filter(Boolean).join(" "))||session.user.email||"Unknown",id:uid},denied:false});
   }
   useEffect(()=>{
