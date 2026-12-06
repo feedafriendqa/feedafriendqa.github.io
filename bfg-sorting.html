@@ -268,18 +268,26 @@ function combineSuitability(d, kw, ai, prec){
 
 /* ───────────── price ───────────── */
 function suggestPrice(d, cond, ai, prec){
-  const reasons = []; let pts = 0;
-  const cp = {acceptable:0,good:2,like_new:4}[cond]||0; pts+=cp;
-  reasons.push("Condition: "+(CONDITIONS[cond]||{}).label+" ("+(cp>=0?"+":"")+cp+")");
-  if(d.binding==="hardcover"){ pts+=1; reasons.push("Hardcover (+1)"); }
-  if(d.page_count && d.page_count>=300){ pts+=1; reasons.push("Long book, "+d.page_count+" pages (+1)"); }
-  if(d.ratings_count && d.average_rating && d.ratings_count>=50 && d.average_rating>=4.2){ pts+=1; reasons.push("Well-rated by readers (+1)"); }
+  // Calibrated on Jaffrin's re-pricing of 15 books (Dec 2026):
+  // Like new: bestseller 20, popular series/subject/award/notable author 15, otherwise 10.
+  // Good / Very good: bestseller 15, popular 10, otherwise 5. Acceptable: bestseller 10, popular 5, otherwise 1.
+  const reasons = [];
+  const base = {acceptable:0,good:1,like_new:2}[cond]||0;
+  reasons.push("Condition: "+(CONDITIONS[cond]||{}).label+" (starts at "+LADDER[base]+" QR)");
   const sg = (ai&&ai.signals)||{};
-  if(sg.bestseller){ pts+=2; reasons.push("Bestseller (+2)"); }
-  if(sg.award_winning){ pts+=2; reasons.push("Award-winning (+2)"); }
-  if(sg.notable_author){ pts+=1; reasons.push("Well-known author (+1)"); }
-  let idx = pts<=1?0 : pts<=3?1 : pts<=5?2 : pts<=7?3 : 4;
-  const cap = {acceptable:1,good:3,like_new:4}[cond]; if(cap!=null && idx>cap){ idx=cap; reasons.push("Capped at "+LADDER[cap]+" QR because of condition"); }
+  const popular = [];
+  if(sg.award_winning) popular.push("award-winning");
+  if(sg.popular_series) popular.push("popular series");
+  if(sg.popular_subject) popular.push("popular subject");
+  if(sg.notable_author) popular.push("well-known author");
+  let demand = 0;
+  if(sg.bestseller){ demand = 2; reasons.push("Best seller (title, author or series) – two steps up"+(popular.length?" (also "+popular.join(", ")+")":"")); }
+  else if(popular.length){ demand = 1; reasons.push("Popular: "+popular.join(", ")+" – one step up"); }
+  else {
+    const extra = d.binding==="hardcover" || (d.page_count && d.page_count>=300) || (d.ratings_count && d.average_rating && d.ratings_count>=50 && d.average_rating>=4.2);
+    if(extra){ demand = 1; reasons.push("Hardcover / long / well-rated by readers – one step up"); }
+  }
+  let idx = Math.min(4, base+demand);
   let price = LADDER[idx];
   let special = !!sg.collectible || (d.published_year && d.published_year<=1975 && d.binding==="hardcover");
   if(special) reasons.push("Possible first/limited/collectible edition – check and price by hand if so");
