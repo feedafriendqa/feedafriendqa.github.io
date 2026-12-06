@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>BFG-Sorting — Feed a Friend</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<style>
+:root{
+  --green:#2d7a3a;--green-dark:#1e5528;--green-light:#eaf5ec;--green-mid:#4a9e58;
+  --yellow:#f5b942;--yellow-light:#fef8ec;
+  --red:#c0392b;--red-light:#fdeaea;
+  --border:#e0eee2;--off-white:#f7f9f7;--muted:#5a7060;--text:#1a2e1d;
+  --radius:12px;--radius-sm:8px;
+  --purple:#6b4a9e;--purple-dark:#4e3379;--purple-light:#f1ecf8;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Nunito',sans-serif;background:var(--off-white);color:var(--text);min-height:100vh;}
+button{font-family:inherit;cursor:pointer;}
+input,select,textarea{font-family:inherit;}
+
+/* LOGIN (same as the other Feed a Friend portals) */
+.login-page{min-height:100vh;background:linear-gradient(135deg,#173d1f 0%,#2d7a3a 55%,#6b4a9e 100%);display:flex;align-items:center;justify-content:center;padding:20px;}
+.login-card{background:white;border-radius:20px;overflow:hidden;width:100%;max-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.25);padding:34px 26px 28px;text-align:center;}
+.login-logo{width:100px;margin:0 auto 14px;display:block;}
+.login-logo img{width:100%;display:block;}
+.login-card h1{color:var(--green-dark);font-size:22px;font-weight:900;margin:0 0 2px;}
+.login-subtitle{color:#5a8a63;font-size:13px;font-weight:700;margin-bottom:22px;display:block;}
+.login-body label{display:block;font-size:11px;font-weight:800;color:#6d8a72;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;text-align:left;}
+.login-body input{width:100%;padding:12px 14px;border:1.5px solid #dbe6dc;border-radius:10px;font-size:14px;outline:none;margin-bottom:16px;background:#eef2fb;color:var(--text);}
+.login-body input:focus{border-color:var(--green);background:white;}
+.login-body button{width:100%;padding:14px;background:var(--green-dark);color:white;border:none;border-radius:24px;font-size:15px;font-weight:800;}
+.login-body button:disabled{opacity:.6}
+.login-err{color:var(--red);font-size:13px;margin-bottom:12px;background:var(--red-light);padding:10px 12px;border-radius:var(--radius-sm);font-weight:700;text-align:left;}
+.login-ok{color:var(--green);font-size:13px;margin-bottom:12px;background:var(--green-light);padding:10px 12px;border-radius:var(--radius-sm);font-weight:700;text-align:left;}
+.login-footer{text-align:center;padding:16px 0 0;font-size:12px;color:var(--muted);}
+
+/* APP SHELL */
+.topbar{background:linear-gradient(100deg,var(--purple-dark) 0%,var(--purple) 55%,var(--green) 100%);padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.topbar-left{display:flex;align-items:center;gap:12px;}
+.topbar-logo{width:56px;height:56px;background:white;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.15);}
+.topbar-logo img{width:48px;height:48px;object-fit:contain;}
+.topbar h1{font-size:16px;font-weight:900;color:white;line-height:1.2;}
+.topbar small{color:rgba(255,255,255,.8);font-size:11px;font-weight:700;}
+.topbar-btn{background:rgba(255,255,255,0.15);color:white;border:none;border-radius:20px;padding:7px 14px;font-weight:800;font-size:12px;}
+.tabs{display:flex;gap:6px;padding:12px 14px 0;flex-wrap:wrap;max-width:1100px;margin:0 auto;}
+.tab{padding:9px 16px;border-radius:20px;border:1.5px solid var(--border);background:white;font-weight:800;font-size:13px;color:var(--muted);}
+.tab.active{background:var(--purple);color:white;border-color:var(--purple);}
+.main{max-width:1100px;margin:0 auto;padding:14px;}
+.card{background:white;border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:14px;}
+.card h2{font-size:17px;font-weight:900;color:var(--purple-dark);margin-bottom:4px;}
+.hint{font-size:12.5px;color:var(--muted);margin-bottom:12px;line-height:1.5;}
+label.lbl{display:block;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 5px;}
+.inp{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;outline:none;background:var(--off-white);}
+.inp:focus{border-color:var(--green);background:white;}
+.row{display:flex;gap:10px;flex-wrap:wrap;}
+.row>*{flex:1 1 140px;}
+.btn{padding:12px 20px;border-radius:24px;border:none;font-weight:800;font-size:14px;background:var(--green-dark);color:white;}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:white;color:var(--green-dark);border:1.5px solid var(--green-dark);}
+.btn.red{background:var(--red);}
+.btn.amber{background:var(--yellow);color:#4a3200;}
+.btn.sm{padding:7px 14px;font-size:12px;}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;}
+.steps{display:flex;gap:4px;margin-bottom:14px;overflow-x:auto;}
+.step{flex:1 0 auto;min-width:74px;text-align:center;padding:8px 6px;border-radius:10px;font-size:11px;font-weight:800;background:#eef3ee;color:#8aa08e;}
+.step.done{background:var(--green-light);color:var(--green);}
+.step.cur{background:var(--purple);color:white;}
+.verdict{border-radius:16px;padding:18px;text-align:center;margin:10px 0 14px;}
+.verdict .big{font-size:24px;font-weight:900;}
+.verdict.sell{background:var(--green-light);color:var(--green-dark);border:2px solid var(--green-mid);}
+.verdict.discard{background:var(--red-light);color:var(--red);border:2px solid var(--red);}
+.verdict.review{background:var(--yellow-light);color:#8a5a00;border:2px solid var(--yellow);}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+.tile{border:2px solid var(--border);border-radius:14px;padding:14px;background:white;text-align:left;}
+.tile b{display:block;font-size:15px;margin-bottom:3px;}
+.tile span{font-size:12px;color:var(--muted);line-height:1.4;display:block;}
+.tile.on{border-color:var(--green-dark);background:var(--green-light);}
+.tile.bad.on{border-color:var(--red);background:var(--red-light);}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;font-size:14px;font-weight:700;background:white;}
+.chk input{width:22px;height:22px;flex-shrink:0;accent-color:var(--green-dark);}
+.chk.on{border-color:var(--green-dark);background:var(--green-light);}
+.bookcard{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1.5px solid var(--border);border-radius:12px;background:var(--off-white);}
+.bookcard img{width:56px;height:80px;object-fit:cover;border-radius:6px;background:#ddd;flex-shrink:0;}
+.bookcard .t{font-weight:900;font-size:15px;}
+.bookcard .m{font-size:12px;color:var(--muted);margin-top:2px;}
+.result{display:flex;gap:10px;padding:10px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:6px;background:white;cursor:pointer;align-items:center;}
+.result:hover{border-color:var(--green);}
+.result img{width:36px;height:52px;object-fit:cover;border-radius:4px;background:#ddd;}
+.ladder{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+.ladder button{min-width:72px;padding:14px 10px;border-radius:14px;border:2px solid var(--border);background:white;font-size:18px;font-weight:900;color:var(--text);}
+.ladder button.on{border-color:var(--green-dark);background:var(--green-dark);color:white;}
+.ladder button.sug{box-shadow:0 0 0 3px var(--yellow);}
+.catbanner{border-radius:18px;padding:26px 16px;text-align:center;background:var(--purple);color:white;margin:10px 0 14px;}
+.catbanner .big{font-size:28px;font-weight:900;line-height:1.2;}
+.note{font-size:12.5px;padding:10px 12px;border-radius:10px;margin:8px 0;line-height:1.5;}
+.note.info{background:#eef6ff;color:#1d4f7a;}
+.note.warn{background:var(--yellow-light);color:#7a5200;}
+.note.bad{background:var(--red-light);color:var(--red);}
+.note.good{background:var(--green-light);color:var(--green-dark);}
+.tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border);background:white;}
+table{border-collapse:collapse;width:100%;}
+th,td{text-align:left;padding:9px 10px;font-size:13px;vertical-align:top;}
+th{background:var(--green-dark);color:white;font-size:11px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;}
+tbody tr:nth-child(odd){background:#f7fdf9;}
+tbody tr.click{cursor:pointer;}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.stat{flex:1 1 130px;background:white;border:1px solid var(--border);border-radius:12px;padding:14px;}
+.stat b{font-size:24px;font-weight:900;color:var(--green-dark);display:block;line-height:1;}
+.stat span{font-size:12px;color:var(--muted);font-weight:700;}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto;z-index:50;}
+.modal{background:white;border-radius:18px;max-width:560px;width:100%;padding:20px;}
+video.scan{width:100%;border-radius:12px;background:#000;max-height:300px;object-fit:cover;}
+.spin{width:26px;height:26px;border:3px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;margin:14px auto;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useMemo,useRef} = React;
+
+const sb = supabase.createClient(
+  "https://xbxagukdvgyaoqvbqoic.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhieGFndWtkdmd5YW9xdmJxb2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNDExNDAsImV4cCI6MjA5NTYxNzE0MH0.-NifUdfkr9cZIDDtKNl5aQe9WMZab7l4boAJDAgfb-4"
+);
+const LOGO = "data:image/png;base64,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";
+const PORTAL_URL = "https://feedafriendqa.github.io/bfg-sorting.html";
+
+/* ───────────── constants & helpers ───────────── */
+const LADDER = [1,5,10,15,20];
+const CATS = ["Children's – English","Children's – Arabic","Adults (12+) – English","Adults (12+) – Arabic","Other language – ask admin"];
+const CONDITIONS = {
+  like_new:{label:"Like new",desc:"Clean, crisp, no marks. Looks barely read."},
+  good:{label:"Good",desc:"Light wear only. All pages, nothing written inside."},
+  acceptable:{label:"Acceptable",desc:"Visible wear (creased spine, small marks) but fully readable. Sell cheap."},
+  poor:{label:"Poor – recycle",desc:"Torn, water or mould damage, missing pages, heavy writing. Cannot be sold.",bad:true},
+};
+const STATUS_LABEL = {processing:"In progress",ready:"Ready to sell",sold:"Sold",discarded:"Discarded (not suitable)",recycled:"Recycled (condition)"};
+const STOCK_COLS = ["isbn","title","author","publisher","published_year","description","categories","series","page_count","binding","language","cover_url","meta_source","suitability","suitability_reasons","suitability_source","censor_marks","not_for_library","condition","condition_notes","prep_stickers","prep_stamps","colour_dot","stamped","suggested_price","price","price_reasons","special_price","age_group","sort_category","status","discard_reason","notes","admin_edited"];
+
+const isArabic = s => /[؀-ۿ]/.test(s||"");
+const norm = s => (s||"").toLowerCase().replace(/\s+/g," ").trim();
+const fmtDate = d => d ? new Date(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}) : "—";
+const qr = n => (n==null||n==="") ? "—" : n+" QR";
+const ladderIdx = v => { let b=0,d=1e9; LADDER.forEach((x,i)=>{const k=Math.abs(x-v); if(k<d){d=k;b=i;}}); return b; };
+
+function normLang(l, title){
+  l = (l||"").toLowerCase();
+  if(l.startsWith("en")) return "en";
+  if(l.startsWith("ar")) return "ar";
+  if(!l && isArabic(title)) return "ar";
+  if(!l && title) return "en";
+  return l ? "other" : "";
+}
+
+/* ───────────── book lookup (Google Books, then Open Library) ───────────── */
+function mapGoogle(it){
+  const v = it.volumeInfo||{}; const ids = v.industryIdentifiers||[];
+  const isbn = (ids.find(i=>i.type==="ISBN_13")||ids.find(i=>i.type==="ISBN_10")||{}).identifier||"";
+  const title = [v.title,v.subtitle].filter(Boolean).join(": ");
+  return {
+    isbn, title, author:(v.authors||[]).join(", "), publisher:v.publisher||"",
+    published_year:parseInt((v.publishedDate||"").slice(0,4))||null,
+    description:v.description||"", categories:v.categories||[], page_count:v.pageCount||null,
+    language:normLang(v.language,title), cover_url:((v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail))||"").replace("http://","https://"),
+    ratings_count:v.ratingsCount||null, average_rating:v.averageRating||null, meta_source:"Google Books"
+  };
+}
+async function googleSearch(q){
+  const r = await fetch("https://www.googleapis.com/books/v1/volumes?maxResults=6&q="+encodeURIComponent(q));
+  if(!r.ok) throw new Error("Google Books "+r.status);
+  const j = await r.json();
+  return (j.items||[]).map(mapGoogle);
+}
+async function openLibIsbn(isbn){
+  const r = await fetch("https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=ISBN:"+isbn);
+  if(!r.ok) return null;
+  const j = await r.json(); const b = j["ISBN:"+isbn];
+  if(!b) return null;
+  return {
+    isbn, title:[b.title,b.subtitle].filter(Boolean).join(": "), author:(b.authors||[]).map(a=>a.name).join(", "),
+    publisher:(b.publishers||[]).map(p=>p.name).join(", "), published_year:parseInt((b.publish_date||"").slice(-4))||null,
+    description:"", categories:(b.subjects||[]).slice(0,8).map(s=>s.name), page_count:b.number_of_pages||null,
+    language:normLang("",b.title), cover_url:(b.cover&&(b.cover.medium||b.cover.small))||"", ratings_count:null, average_rating:null, meta_source:"Open Library"
+  };
+}
+async function lookupIsbn(raw){
+  const isbn = raw.replace(/[^0-9Xx]/g,"");
+  if(isbn.length<10) throw new Error("That doesn't look like an ISBN (10 or 13 digits).");
+  let found=null;
+  try{ const r = await googleSearch("isbn:"+isbn); if(r[0]) found=r[0]; }catch(e){}
+  if(!found){ try{ found = await openLibIsbn(isbn); }catch(e){} }
+  if(found && !found.isbn) found.isbn = isbn;
+  return found;
+}
+
+/* ───────────── rules-based screen (backs up the AI) ───────────── */
+const RULES = [
+  {sev:"high",label:"LGBT reference",re:/\b(lgbtq?\w*|lesbian\w*|gay (?:couple|marriage|pride|rights|parents?|wedding|dads?)|homosexual\w*|bisexual\w*|transgender|non-?binary|queer|drag (?:queen|king)|two (?:mums?|moms?|dads?|mommies|daddies)|same-sex|pride (?:parade|month|flag|march))\b/i},
+  {sev:"high",label:"LGBT reference (Arabic)",re:/(مثلي|مثلية|المثليين|متحول جنسي|ثنائي الجنس)/},
+  {sev:"high",label:"Anti-Islam content",re:/\b(ex-?muslim|apostasy|leaving islam|islam is (?:evil|violent)|satanic verses)\b/i},
+  {sev:"high",label:"Pro-Israel / Zionist content",re:/\b(pro-?israel|zionis\w*|israel(?:i)? defen[cs]e forces|idf|mossad)\b/i},
+  {sev:"high",label:"Anti-Qatar / anti-government",re:/\b(anti-?qatar|qatar(?:'s)? (?:regime|dictator\w*)|overthrow (?:the )?(?:government|regime))\b/i},
+  {sev:"med",label:"Other-religion content – check it isn't advocacy",re:/\b(bible|gospel|jesus|christian\w*|church\w*|catholic|evangelical|jehovah|mormon|buddhis\w+|hindu\w*|devotional|born again)\b/i},
+  {sev:"med",label:"Adult / explicit / gambling content",re:/\b(erotic\w*|sexual(?:ly)? explicit|bdsm|porn\w*|sex scenes?|gambling|casino|poker|nudity|nude)\b/i},
+  {sev:"med",label:"Occult / witchcraft theme",re:/\b(witchcraft|wicca|occult|tarot|ouija|astrology|horoscope|fortune.?telling|satan\w*|demon\w*)\b/i},
+];
+function keywordScreen(d){
+  const text = [d.title,d.description,(d.categories||[]).join(" "),d.author].join(" ");
+  const hits = [];
+  RULES.forEach(r=>{ const m = text.match(r.re); if(m) hits.push({sev:r.sev,label:r.label,word:m[0]}); });
+  return hits;
+}
+const thinMeta = d => !(d.description && d.description.length>40) && !(d.categories&&d.categories.length);
+
+/* ───────────── learning: past admin decisions ───────────── */
+async function fetchPrecedents(d){
+  const qs = [];
+  const sel = () => sb.from("bfg_stock_overrides").select("*").order("created_at",{ascending:false}).limit(15);
+  if(d.isbn) qs.push(sel().eq("isbn",d.isbn));
+  if(d.author) qs.push(sel().ilike("author",d.author.split(",")[0].trim()+"%"));
+  if(d.series) qs.push(sel().ilike("series",d.series));
+  const out = []; const seen = {};
+  const res = await Promise.all(qs.map(q=>q.then(r=>r.data||[],()=>[])));
+  res.flat().forEach(o=>{ if(!seen[o.id]){seen[o.id]=1; out.push({...o,match:(o.isbn&&o.isbn===d.isbn)?"isbn":"author"});} });
+  return out;
+}
+
+/* ───────────── suitability ───────────── */
+function combineSuitability(d, kw, ai, prec){
+  const reasons = []; let verdict, source;
+  const high = kw.filter(k=>k.sev==="high"), med = kw.filter(k=>k.sev==="med");
+  const exact = prec.find(p=>p.kind==="suitability" && p.match==="isbn");
+  if(exact){
+    return {verdict:exact.new_value, source:"admin decision on this exact book", reasons:["An admin already decided this exact ISBN: "+exact.reason], ai, kw};
+  }
+  high.forEach(k=>reasons.push("Rule check: "+k.label+' (matched "'+k.word+'")'));
+  med.forEach(k=>reasons.push("Rule check: "+k.label+' (matched "'+k.word+'")'));
+  if(ai){
+    (ai.reasons||[]).forEach(r=>reasons.push("AI: "+r));
+    if(ai.verdict==="discard") verdict="discard";
+    else if(high.length && ai.verdict==="sell") { verdict="review"; reasons.push("The rule check and the AI disagree – please check inside the book."); }
+    else if(ai.verdict==="review") verdict="review";
+    else if(ai.verdict==="sell"){
+      if(ai.confidence==="low" || (med.length && ai.confidence!=="high")) verdict="review"; else verdict="sell";
+    }
+    source = "AI + rule check";
+  } else {
+    if(high.length) verdict="discard";
+    else if(med.length) verdict="review";
+    else if(thinMeta(d)) { verdict="review"; reasons.push("Very little information found about this book – check the blurb and flick through it."); }
+    else { verdict="sell"; reasons.push("Nothing problematic found in the book's details (rules only – AI check was unavailable). Still give it a quick flick-through."); }
+    source = "rule check";
+  }
+  return {verdict, source, reasons, ai, kw};
+}
+
+/* ───────────── price ───────────── */
+function suggestPrice(d, cond, ai, prec){
+  const reasons = []; let pts = 0;
+  const cp = {acceptable:0,good:2,like_new:4}[cond]||0; pts+=cp;
+  reasons.push("Condition: "+(CONDITIONS[cond]||{}).label+" ("+(cp>=0?"+":"")+cp+")");
+  if(d.binding==="hardcover"){ pts+=1; reasons.push("Hardcover (+1)"); }
+  if(d.page_count && d.page_count>=300){ pts+=1; reasons.push("Long book, "+d.page_count+" pages (+1)"); }
+  if(d.ratings_count && d.average_rating && d.ratings_count>=50 && d.average_rating>=4.2){ pts+=1; reasons.push("Well-rated by readers (+1)"); }
+  const sg = (ai&&ai.signals)||{};
+  if(sg.bestseller){ pts+=2; reasons.push("Bestseller (+2)"); }
+  if(sg.award_winning){ pts+=2; reasons.push("Award-winning (+2)"); }
+  if(sg.notable_author){ pts+=1; reasons.push("Well-known author (+1)"); }
+  let idx = pts<=1?0 : pts<=3?1 : pts<=5?2 : pts<=7?3 : 4;
+  const cap = {acceptable:1,good:3,like_new:4}[cond]; if(cap!=null && idx>cap){ idx=cap; reasons.push("Capped at "+LADDER[cap]+" QR because of condition"); }
+  let price = LADDER[idx];
+  let special = !!sg.collectible || (d.published_year && d.published_year<=1975 && d.binding==="hardcover");
+  if(special) reasons.push("Possible first/limited/collectible edition – check and price by hand if so");
+  const exact = prec.find(p=>p.kind==="price" && p.match==="isbn" && p.new_numeric!=null);
+  if(exact){ price = Number(exact.new_numeric); reasons.push("An admin priced this exact ISBN at "+price+" QR: "+exact.reason); }
+  else {
+    const ap = prec.filter(p=>p.kind==="price" && p.match==="author" && p.original_numeric!=null && p.new_numeric!=null);
+    if(ap.length){
+      const delta = Math.max(-2,Math.min(2,Math.round(ap.reduce((s,p)=>s+(ladderIdx(Number(p.new_numeric))-ladderIdx(Number(p.original_numeric))),0)/ap.length)));
+      if(delta!==0){ const ni = Math.max(0,Math.min(4,ladderIdx(price)+delta)); price = LADDER[ni];
+        reasons.push("Admins have moved this author's books "+(delta>0?"up":"down")+" before ("+ap.length+" time"+(ap.length>1?"s":"")+"): \""+ap[0].reason+"\""); }
+    }
+  }
+  return {price, reasons, special};
+}
+
+/* ───────────── sorting ───────────── */
+function pickAge(d, ai){
+  if(d.colour_dot==="red_12plus") return "adult";
+  const cats = (d.categories||[]).join(" ").toLowerCase();
+  if(/young adult|teen/.test(cats)) return "adult";
+  if(/juvenile|children|picture book|board book|early reader|toddler|baby|kids/.test(cats)) return "children";
+  if(ai && ai.age_group) return ai.age_group;
+  if(d.binding==="board") return "children";
+  return "adult";
+}
+function pickCategory(age, lang){
+  if(lang!=="en" && lang!=="ar") return CATS[4];
+  return (age==="children"?"Children's":"Adults (12+)")+" – "+(lang==="ar"?"Arabic":"English");
+}
+
+/* ───────────── small components ───────────── */
+function Spinner({text}){ return <div style={{textAlign:"center",padding:20,color:"#5a7060"}}><div className="spin"/>{text||"Loading…"}</div>; }
+function Chk({on,onChange,children}){
+  return <label className={"chk"+(on?" on":"")}><input type="checkbox" checked={!!on} onChange={e=>onChange(e.target.checked)}/><span>{children}</span></label>;
+}
+function ReasonBox({value,onChange,what}){
+  return (
+    <div className="note warn">
+      <b>You changed the {what} from the system's suggestion.</b> Please say why – this is saved and used to improve future suggestions for similar books.
+      <textarea className="inp" rows={2} style={{marginTop:8}} value={value} onChange={e=>onChange(e.target.value)} placeholder="e.g. Author's books always sell fast at the souq / Contains a same-sex couple on page 12"/>
+    </div>
+  );
+}
+
+/* ───────────── LOGIN ───────────── */
+function LoginScreen(){
+  const [email,setEmail]=useState(""); const [pw,setPw]=useState("");
+  const [err,setErr]=useState(""); const [msg,setMsg]=useState(""); const [busy,setBusy]=useState(false);
+  async function login(){
+    setErr(""); setMsg("");
+    if(!email.trim()||!pw){ setErr("Please enter your email and password."); return; }
+    setBusy(true);
+    const {error} = await sb.auth.signInWithPassword({email:email.trim(),password:pw});
+    if(error){ setErr("⚠️ "+error.message); setBusy(false); }
+  }
+  async function forgot(){
+    setErr(""); setMsg("");
+    if(!email.trim()){ setErr('Enter your email above first, then click "Forgot password?".'); return; }
+    const {error} = await sb.auth.resetPasswordForEmail(email.trim(),{redirectTo:PORTAL_URL});
+    if(error) setErr("⚠️ "+error.message); else setMsg("Password reset email sent. Check your inbox.");
+  }
+  return (
+    <div className="login-page"><div className="login-card">
+      <div className="login-logo"><img src={LOGO} alt="Feed a Friend"/></div>
+      <h1>BFG-Sorting</h1>
+      <span className="login-subtitle">Books for Good · Sorting &amp; Pricing</span>
+      <div className="login-body">
+        {err && <p className="login-err">{err}</p>}
+        {msg && <p className="login-ok">{msg}</p>}
+        <label htmlFor="em">Email</label>
+        <input id="em" type="email" placeholder="you@email.com" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/>
+        <label htmlFor="pw">Password</label>
+        <input id="pw" type="password" placeholder="••••••••" autoComplete="current-password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&login()}/>
+        <button onClick={login} disabled={busy}>{busy?"Signing in…":"Sign in →"}</button>
+        <a href="#" onClick={e=>{e.preventDefault();forgot();}} style={{display:"block",textAlign:"center",marginTop:10,fontSize:13,color:"#5a7060",textDecoration:"underline"}}>Forgot password?</a>
+      </div>
+      <div className="login-footer">Together for Good · feedafriend.org</div>
+    </div></div>
+  );
+}
+
+/* ───────────── BARCODE SCANNER ───────────── */
+function Scanner({onCode,onClose}){
+  const vref = useRef(null); const [err,setErr]=useState("");
+  useEffect(()=>{
+    let reader=null, stopped=false;
+    if(!window.ZXing){ setErr("The scanner library didn't load. Type the ISBN instead."); return; }
+    try{
+      reader = new ZXing.BrowserMultiFormatReader();
+      reader.decodeFromConstraints({video:{facingMode:"environment"}}, vref.current, (result)=>{
+        if(result && !stopped){ stopped=true; onCode(result.getText()); }
+      }).catch(e=>setErr("Couldn't open the camera ("+(e.message||e)+"). Type the ISBN instead."));
+    }catch(e){ setErr("Couldn't start the scanner. Type the ISBN instead."); }
+    return ()=>{ stopped=true; try{reader&&reader.reset();}catch(e){} };
+  },[]);
+  return (
+    <div className="modal-bg"><div className="modal">
+      <h2 style={{color:"#1e5528",marginBottom:8}}>Scan the barcode</h2>
+      <p className="hint">Hold the barcode on the back cover (the one with the long number) steady in view.</p>
+      {err ? <div className="note bad">{err}</div> : <video ref={vref} className="scan" muted playsInline/>}
+      <div style={{marginTop:12,textAlign:"right"}}><button className="btn ghost" onClick={onClose}>Cancel</button></div>
+    </div></div>
+  );
+}
+
+/* ───────────── PROCESS A BOOK (wizard) ───────────── */
+const BLANK = {isbn:"",title:"",author:"",publisher:"",published_year:null,description:"",categories:[],series:"",page_count:null,binding:"",language:"",cover_url:"",meta_source:"manual",ratings_count:null,average_rating:null,
+  censor_marks:false,content_flag:false,not_for_library:false,condition:null,condition_notes:"",prep_stickers:false,prep_stamps:false,colour_dot:null,controversial:false,plastic_ok:false,stamped:false,notes:""};
+const STEP_NAMES = ["Identify","1 Suitability","2 Condition","3 Prep","4 Stamp","5 Price","6 Sort"];
+
+function Wizard({me,resume,onResumeDone,goInventory}){
+  const [step,setStep]=useState(0);
+  const [d,setD]=useState(BLANK);
+  const [isbnIn,setIsbnIn]=useState(""); const [q,setQ]=useState("");
+  const [results,setResults]=useState([]); const [busy,setBusy]=useState(false); const [err,setErr]=useState("");
+  const [scan,setScan]=useState(false); const [dupes,setDupes]=useState(0); const [manual,setManual]=useState(false);
+  const [useAI,setUseAI]=useState(true);
+  const [A,setA]=useState(null);              // assessment
+  const [decision,setDecision]=useState(null); // chosen suitability
+  const [sys,setSys]=useState({});            // what the system suggested
+  const [price,setPrice]=useState(null); const [pr,setPr]=useState(null);
+  const [cat,setCat]=useState(null); const [age,setAge]=useState("adult");
+  const [why,setWhy]=useState({suitability:"",price:"",category:""});
+  const [saving,setSaving]=useState(false); const [done,setDone]=useState(null);
+  const [rowId,setRowId]=useState(null);
+  const set = (k,v) => setD(o=>({...o,[k]:v}));
+
+  useEffect(()=>{
+    if(resume){
+      setD({...BLANK,...resume,categories:resume.categories||[],censor_marks:!!resume.censor_marks});
+      setRowId(resume.id); setStep(1); setA(null); setDone(null);
+      onResumeDone && onResumeDone();
+    }
+  },[resume]);
+
+  function reset(){ setD(BLANK); setStep(0); setIsbnIn(""); setQ(""); setResults([]); setA(null); setDecision(null); setSys({}); setPrice(null); setPr(null); setCat(null);
+    setWhy({suitability:"",price:"",category:""}); setErr(""); setDupes(0); setManual(false); setDone(null); setRowId(null); }
+
+  async function choose(b){
+    setD({...BLANK,...b}); setResults([]); setManual(true);
+    if(b.isbn){ const {count} = await sb.from("bfg_stock").select("id",{count:"exact",head:true}).eq("isbn",b.isbn); setDupes(count||0); } else setDupes(0);
+  }
+  async function doIsbn(code){
+    const val = code||isbnIn; setErr(""); setBusy(true);
+    try{
+      const b = await lookupIsbn(val);
+      if(b) await choose(b); else { setErr("No details found for that ISBN. Search by title below, or enter the details by hand."); set("isbn",val.replace(/[^0-9Xx]/g,"")); setManual(true); }
+    }catch(e){ setErr(e.message); }
+    setBusy(false);
+  }
+  async function doSearch(){
+    if(!q.trim()) return; setErr(""); setBusy(true);
+    try{ const r = await googleSearch(q.trim()); setResults(r); if(!r.length) setErr("Nothing found – enter the details by hand."); }
+    catch(e){ setErr("Search failed ("+e.message+"). Enter the details by hand."); }
+    setBusy(false);
+  }
+
+  async function runAssessment(){
+    setA({loading:true});
+    const prec = await fetchPrecedents(d);
+    const kw = keywordScreen(d);
+    let ai = null;
+    if(useAI){
+      try{
+        const {data,error} = await sb.functions.invoke("bfg-assess",{body:{book:{title:d.title,author:d.author,isbn:d.isbn,description:d.description,categories:d.categories,published_year:d.published_year,page_count:d.page_count,language:d.language,ratings_count:d.ratings_count,average_rating:d.average_rating},
+          precedents:prec.map(p=>({kind:p.kind,title:p.title,author:p.author,original_value:p.original_value,new_value:p.new_value,reason:p.reason}))}});
+        if(!error && data && data.verdict) ai = data;
+      }catch(e){}
+    }
+    const res = combineSuitability(d,kw,ai,prec);
+    const lang = d.language || (ai&&ai.language) || normLang("",d.title);
+    if(!d.language) set("language",lang);
+    setA({loading:false,prec,...res,aiFailed:useAI&&!ai});
+    setDecision(res.verdict); setSys(s=>({...s,suitability:res.verdict}));
+    if(ai && ai.not_for_library) set("not_for_library",true);
+  }
+  useEffect(()=>{ if(step===1 && !A) runAssessment(); },[step]);
+
+  const humanFlag = d.censor_marks||d.content_flag||d.controversial;
+  const effective = humanFlag ? "discard" : decision;
+
+  useEffect(()=>{
+    if(step===5 && A && d.condition && d.condition!=="poor"){
+      const p = suggestPrice(d,d.condition,A.ai,A.prec||[]);
+      setPr(p); setSys(s=>({...s,price:p.price})); setPrice(p.price);
+    }
+    if(step===6 && A){
+      const a = pickAge(d,A.ai); const lang = d.language||"";
+      setAge(a); const c = pickCategory(a,lang); setCat(c); setSys(s=>({...s,category:c}));
+    }
+  },[step]);
+
+  async function save(status, extra){
+    setSaving(true); setErr("");
+    try{
+      const isAdmin = me.isAdmin;
+      const payload = {
+        ...d, suitability:effective||"review", suitability_reasons:(A&&A.reasons)||[], suitability_source:humanFlag?"human check":(A&&A.source)||null,
+        suggested_price:sys.price??null, price:price, price_reasons:(pr&&pr.reasons)||[], special_price:!!(pr&&pr.special),
+        age_group:age, sort_category:cat, status, ...(extra||{})
+      };
+      const row = {}; STOCK_COLS.forEach(c=>{ if(payload[c]!==undefined) row[c]=payload[c]; });
+      let id = rowId;
+      if(rowId){ const {error} = await sb.from("bfg_stock").update(row).eq("id",rowId); if(error) throw error; }
+      else { const {data,error} = await sb.from("bfg_stock").insert(row).select("id").single(); if(error) throw error; id = data.id; }
+      if(isAdmin){
+        const ovr = [];
+        const base = {stock_id:id,isbn:d.isbn||null,title:d.title,author:d.author||null,series:d.series||null,categories:d.categories||[]};
+        if(sys.suitability && decision!==sys.suitability && why.suitability.trim())
+          ovr.push({...base,kind:"suitability",original_value:sys.suitability,new_value:decision,reason:why.suitability.trim()});
+        if(sys.price!=null && price!==sys.price && why.price.trim())
+          ovr.push({...base,kind:"price",original_value:String(sys.price),new_value:String(price),original_numeric:sys.price,new_numeric:price,reason:why.price.trim()});
+        if(sys.category && cat!==sys.category && why.category.trim())
+          ovr.push({...base,kind:"category",original_value:sys.category,new_value:cat,reason:why.category.trim()});
+        if(ovr.length){ await sb.from("bfg_stock_overrides").insert(ovr); await sb.from("bfg_stock").update({admin_edited:true}).eq("id",id); }
+      }
+      setDone({status,title:d.title,cat,price});
+    }catch(e){ setErr("Couldn't save: "+(e.message||e)); }
+    setSaving(false);
+  }
+
+  /* ---- finished screen ---- */
+  if(done){
+    const msg = {ready:"Saved – ready to sell",discarded:"Recorded as discarded",recycled:"Recorded for recycling",processing:"Set aside for an admin"}[done.status];
+    return (
+      <div className="card" style={{textAlign:"center"}}>
+        <div style={{fontSize:44}}>{done.status==="ready"?"✅":done.status==="processing"?"🕒":"♻️"}</div>
+        <h2 style={{fontSize:20}}>{msg}</h2>
+        <p className="hint" dir="auto">{done.title}</p>
+        {done.status==="ready" && <div className="catbanner"><div style={{fontSize:13,opacity:.8,fontWeight:700}}>PRICE STICKER · SHELF</div><div className="big">{done.price} QR</div><div style={{fontSize:16,fontWeight:800,marginTop:4}}>{done.cat}</div></div>}
+        <button className="btn" onClick={reset}>Next book →</button>
+      </div>
+    );
+  }
+
+  const stepper = (
+    <div className="steps">{STEP_NAMES.map((n,i)=><div key={i} className={"step"+(i<step?" done":"")+(i===step?" cur":"")}>{n}</div>)}</div>
+  );
+
+  /* ---- STEP 0: identify ---- */
+  if(step===0) return (
+    <div>{stepper}
+      {scan && <Scanner onClose={()=>setScan(false)} onCode={c=>{setScan(false);setIsbnIn(c);doIsbn(c);}}/>}
+      <div className="card">
+        <h2>Which book is it?</h2>
+        <p className="hint">Scan or type the ISBN (the number under the barcode on the back). No barcode? Search by title below.</p>
+        <div className="row" style={{alignItems:"stretch"}}>
+          <input className="inp" inputMode="numeric" placeholder="ISBN e.g. 9780141346809" value={isbnIn} onChange={e=>setIsbnIn(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doIsbn()} style={{flex:"2 1 200px"}}/>
+          <button className="btn" onClick={()=>doIsbn()} disabled={busy||!isbnIn}>Look up</button>
+          <button className="btn ghost" onClick={()=>setScan(true)}>📷 Scan</button>
+        </div>
+        <label className="lbl">Or search by title / author</label>
+        <div className="row" style={{alignItems:"stretch"}}>
+          <input className="inp" placeholder="e.g. Matilda Roald Dahl" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doSearch()} style={{flex:"2 1 200px"}}/>
+          <button className="btn" onClick={doSearch} disabled={busy||!q.trim()}>Search</button>
+        </div>
+        {busy && <Spinner text="Looking it up…"/>}
+        {err && <div className="note warn">{err}</div>}
+        {results.map((b,i)=>(
+          <div key={i} className="result" onClick={()=>choose(b)}>
+            {b.cover_url?<img src={b.cover_url} alt=""/>:<div style={{width:36,height:52,background:"#ddd",borderRadius:4}}/>}
+            <div><div style={{fontWeight:800,fontSize:14}} dir="auto">{b.title}</div><div style={{fontSize:12,color:"#5a7060"}} dir="auto">{b.author||"Unknown author"} · {b.published_year||"—"}</div></div>
+          </div>))}
+        {!manual && <p style={{marginTop:10}}><a href="#" style={{fontSize:13,color:"#5a7060"}} onClick={e=>{e.preventDefault();setManual(true);}}>Enter the details by hand instead</a></p>}
+      </div>
+      {manual && (
+        <div className="card">
+          <h2>Book details</h2>
+          <p className="hint">Check these are right – correct anything that's wrong. Good details give better suitability and price suggestions.</p>
+          {d.title && <div className="bookcard" style={{marginBottom:10}}>{d.cover_url?<img src={d.cover_url} alt=""/>:null}<div><div className="t" dir="auto">{d.title}</div><div className="m" dir="auto">{d.author} {d.published_year?"· "+d.published_year:""} {d.meta_source&&d.meta_source!=="manual"?"· via "+d.meta_source:""}</div></div></div>}
+          {dupes>0 && <div className="note info">ℹ️ {dupes} cop{dupes>1?"ies":"y"} of this ISBN {dupes>1?"are":"is"} already in the system – that's fine, just making sure it isn't a double entry.</div>}
+          <label className="lbl">Title *</label><input className="inp" dir="auto" value={d.title} onChange={e=>set("title",e.target.value)}/>
+          <div className="row">
+            <div><label className="lbl">Author</label><input className="inp" dir="auto" value={d.author} onChange={e=>set("author",e.target.value)}/></div>
+            <div><label className="lbl">Series (if any)</label><input className="inp" value={d.series} onChange={e=>set("series",e.target.value)}/></div>
+          </div>
+          <div className="row">
+            <div><label className="lbl">Language</label><select className="inp" value={d.language} onChange={e=>set("language",e.target.value)}><option value="">Choose…</option><option value="en">English</option><option value="ar">Arabic</option><option value="other">Other</option></select></div>
+            <div><label className="lbl">Cover type</label><select className="inp" value={d.binding} onChange={e=>set("binding",e.target.value)}><option value="">Choose…</option><option value="paperback">Paperback</option><option value="hardcover">Hardcover</option><option value="board">Board book</option></select></div>
+            <div><label className="lbl">Year</label><input className="inp" inputMode="numeric" value={d.published_year||""} onChange={e=>set("published_year",parseInt(e.target.value)||null)}/></div>
+            <div><label className="lbl">Pages</label><input className="inp" inputMode="numeric" value={d.page_count||""} onChange={e=>set("page_count",parseInt(e.target.value)||null)}/></div>
+          </div>
+          <label className="lbl">Blurb / description (paste the back-cover text if nothing was found)</label>
+          <textarea className="inp" rows={3} dir="auto" value={d.description} onChange={e=>set("description",e.target.value)}/>
+          <label className="lbl">Subjects (comma separated)</label>
+          <input className="inp" value={(d.categories||[]).join(", ")} onChange={e=>set("categories",e.target.value.split(",").map(s=>s.trim()).filter(Boolean))}/>
+          <label className="chk" style={{marginTop:12}}><input type="checkbox" checked={useAI} onChange={e=>setUseAI(e.target.checked)}/><span>Use the AI check as well as the rules <span style={{fontWeight:600,color:"#5a7060"}}>(recommended – costs a fraction of a penny per book)</span></span></label>
+          <div style={{textAlign:"right",marginTop:10}}><button className="btn" disabled={!d.title.trim()} onClick={()=>{setA(null);setStep(1);}}>Check suitability →</button></div>
+        </div>)}
+    </div>
+  );
+
+  /* ---- STEP 1: suitability ---- */
+  if(step===1){
+    if(!A || A.loading) return <div>{stepper}<div className="card"><Spinner text="Checking this book against our local rules…"/></div></div>;
+    const eff = effective;
+    const label = {sell:"OK TO SELL",discard:"DO NOT SELL – DISCARD",review:"CHECK WITH AN ADMIN"}[eff];
+    const needWhy = me.isAdmin && decision!==sys.suitability && !why.suitability.trim();
+    return (
+      <div>{stepper}
+        <div className="card">
+          <h2>1 · Is it suitable for sale in Qatar?</h2>
+          <div className="bookcard"><div><div className="t" dir="auto">{d.title}</div><div className="m" dir="auto">{d.author}</div></div></div>
+          <div className={"verdict "+eff}><div className="big">{eff==="sell"?"✅ ":eff==="discard"?"🚫 ":"⚠️ "}{label}</div>
+            <div style={{fontSize:12,marginTop:4,opacity:.85}}>{humanFlag?"Based on your check of the book itself":"Source: "+A.source}</div></div>
+          {A.reasons.length>0 && <ul style={{margin:"0 0 10px 18px",fontSize:13,lineHeight:1.6}}>{A.reasons.map((r,i)=><li key={i}>{r}</li>)}</ul>}
+          {A.aiFailed && <div className="note info">The AI check wasn't available just now, so this is rules-only. Treat it with a little more caution.</div>}
+          {(A.prec||[]).filter(p=>p.kind==="suitability").slice(0,3).map(p=>(
+            <div key={p.id} className="note good">📚 <b>Learned from an admin:</b> {p.title||"a book"}{p.author?" by "+p.author:""} was changed from <b>{p.original_value}</b> to <b>{p.new_value}</b> – "{p.reason}"</div>))}
+          {d.not_for_library && eff==="sell" && <div className="note info">📌 Probably not suitable for a school library, but fine to sell.</div>}
+          <div className="note warn" style={{marginTop:12}}><b>This is a screening aid, not a guarantee.</b> It only sees the book's listing, not its pages. Always have a quick flick-through, then tick below if you find anything.</div>
+          <Chk on={d.censor_marks} onChange={v=>set("censor_marks",v)}>Pages are blacked out, torn out or covered (censor marks) → cannot be sold</Chk>
+          <Chk on={d.controversial} onChange={v=>set("controversial",v)}>A label on the book says "highly controversial" → do not sell, give to the Head of projects</Chk>
+          <Chk on={d.content_flag} onChange={v=>set("content_flag",v)}>I spotted something inside that isn't suitable (pictures, text, themes) → cannot be sold</Chk>
+          {me.isAdmin && !humanFlag && (
+            <div style={{marginTop:10}}>
+              <label className="lbl">Admin: change the decision</label>
+              <div className="row">{["sell","review","discard"].map(v=><button key={v} className={"btn sm"+(decision===v?"":" ghost")+(v==="discard"?" red":"")} onClick={()=>setDecision(v)}>{{sell:"Sell",review:"Needs check",discard:"Discard"}[v]}</button>)}</div>
+              {decision!==sys.suitability && <ReasonBox what="suitability decision" value={why.suitability} onChange={v=>setWhy(w=>({...w,suitability:v}))}/>}
+            </div>)}
+          {err && <div className="note bad">{err}</div>}
+          <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14,flexWrap:"wrap"}}>
+            <button className="btn ghost" onClick={()=>{setStep(0);setA(null);}}>← Back</button>
+            {eff==="sell" && <button className="btn" disabled={needWhy} onClick={()=>setStep(2)}>Suitable – next: condition →</button>}
+            {eff==="discard" && <button className="btn red" disabled={saving||needWhy} onClick={()=>save("discarded",{discard_reason:(d.censor_marks?"Censor marks in book":d.controversial?"Marked highly controversial":d.content_flag?"Unsuitable content found by volunteer":(A.reasons[0]||"Not suitable for sale in Qatar"))})}>{saving?"Saving…":"Record as discarded"}</button>}
+            {eff==="review" && (me.isAdmin
+              ? <span className="hint" style={{margin:0}}>Choose Sell or Discard above to continue.</span>
+              : <button className="btn amber" disabled={saving} onClick={()=>save("processing",{notes:"Needs admin suitability check"})}>{saving?"Saving…":"Set aside for an admin"}</button>)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---- STEP 2: condition ---- */
+  if(step===2) return (
+    <div>{stepper}
+      <div className="card">
+        <h2>2 · Condition</h2>
+        <p className="hint">Check cover, spine, pages, writing, smell/damp. When in doubt, go one grade lower.</p>
+        <div className="tiles">{Object.entries(CONDITIONS).map(([k,c])=>(
+          <button key={k} className={"tile"+(c.bad?" bad":"")+(d.condition===k?" on":"")} onClick={()=>set("condition",k)}><b>{c.label}</b><span>{c.desc}</span></button>))}</div>
+        <label className="lbl">Notes (optional)</label>
+        <input className="inp" value={d.condition_notes} onChange={e=>set("condition_notes",e.target.value)} placeholder="e.g. small tear on back cover"/>
+        {err && <div className="note bad">{err}</div>}
+        <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14,flexWrap:"wrap"}}>
+          <button className="btn ghost" onClick={()=>setStep(1)}>← Back</button>
+          {d.condition==="poor"
+            ? <button className="btn red" disabled={saving} onClick={()=>save("recycled",{discard_reason:"Poor condition"})}>{saving?"Saving…":"Send to recycling"}</button>
+            : <button className="btn" disabled={!d.condition} onClick={()=>setStep(3)}>Next: preparation →</button>}
+        </div>
+      </div>
+    </div>
+  );
+
+  /* ---- STEP 3: prep (follows the Feed a Friend "Book Sorting" volunteer guide) ---- */
+  if(step===3) return (
+    <div>{stepper}
+      <div className="card">
+        <h2>3 · Preparation</h2>
+        <p className="hint">Go through each check. Tick when it's done, or when there was nothing to do.</p>
+        <Chk on={d.prep_stamps} onChange={v=>set("prep_stamps",v)}><b>Library / school stamp covered.</b> Cover the stamp on the first page with a white sticker. If it shows through, add a second sticker on top.</Chk>
+        <Chk on={d.plastic_ok} onChange={v=>set("plastic_ok",v)}><b>Plastic cover checked.</b> Ripped or peeling → remove ALL of the clear plastic. In good condition → leave it on.</Chk>
+        <label className="lbl">Coloured dot on the bottom of the spine</label>
+        <div className="tiles">
+          <button className={"tile"+(d.colour_dot==="none"?" on":"")} onClick={()=>set("colour_dot","none")}><b>No dot</b><span>Nothing to do.</span></button>
+          <button className={"tile"+(d.colour_dot==="removed"?" on":"")} onClick={()=>set("colour_dot","removed")}><b>Blue / yellow / green dot</b><span>Removed it.</span></button>
+          <button className={"tile"+(d.colour_dot==="red_12plus"?" on":"")} onClick={()=>set("colour_dot","red_12plus")}><b>Red dot (12+)</b><span>KEEP it – do not remove the age warning. Sorts as Adults (12+).</span></button>
+        </div>
+        <div style={{height:8}}/>
+        <Chk on={d.prep_stickers} onChange={v=>set("prep_stickers",v)}><b>Labels and stickers removed.</b> White spine label (letters or numbers like “F KIN”) peeled off slowly, and any school/library sticker on the back cover removed or covered with a large white sticker.</Chk>
+        <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14}}>
+          <button className="btn ghost" onClick={()=>setStep(2)}>← Back</button>
+          <button className="btn" disabled={!(d.prep_stamps&&d.plastic_ok&&d.prep_stickers&&d.colour_dot)} onClick={()=>setStep(4)}>Next: stamp →</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  /* ---- STEP 4: stamp ---- */
+  if(step===4) return (
+    <div>{stepper}
+      <div className="card">
+        <h2>4 · Feed a Friend stamp</h2>
+        <p className="hint">Stamp the inside front cover (or title page) with the Feed a Friend stamp.</p>
+        <Chk on={d.stamped} onChange={v=>set("stamped",v)}>This book has been stamped with the Feed a Friend stamp</Chk>
+        <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14}}>
+          <button className="btn ghost" onClick={()=>setStep(3)}>← Back</button>
+          <button className="btn" disabled={!d.stamped} onClick={()=>setStep(5)}>Next: price →</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  /* ---- STEP 5: price ---- */
+  if(step===5){
+    if(!pr) return <div>{stepper}<div className="card"><Spinner text="Working out a price…"/></div></div>;
+    const needWhy = me.isAdmin && price!==sys.price && !why.price.trim();
+    return (
+      <div>{stepper}
+        <div className="card">
+          <h2>5 · Price</h2>
+          <div className="bookcard"><div><div className="t" dir="auto">{d.title}</div><div className="m">{CONDITIONS[d.condition].label} · {d.binding||"cover type not set"}</div></div></div>
+          <div className="catbanner" style={{background:"#2d7a3a"}}><div style={{fontSize:13,fontWeight:800,opacity:.85}}>SUGGESTED PRICE</div><div className="big">{sys.price} QR</div></div>
+          <ul style={{margin:"0 0 10px 18px",fontSize:13,lineHeight:1.6}}>{pr.reasons.map((r,i)=><li key={i}>{r}</li>)}</ul>
+          {pr.special && <div className="note warn">⭐ This might be a first edition / limited edition / collectible. Look at the copyright page. {me.isAdmin?"You can set a custom price below.":"If so, set it aside for an admin to price."}</div>}
+          {me.isAdmin ? (
+            <div>
+              <label className="lbl">Admin: set the price</label>
+              <div className="ladder">{LADDER.map(v=><button key={v} className={(price===v?"on ":"")+(sys.price===v?"sug":"")} onClick={()=>setPrice(v)}>{v}</button>)}</div>
+              <div className="row" style={{alignItems:"center"}}><span style={{flex:"0 0 auto",fontSize:13,fontWeight:700}}>Custom price (special editions):</span><input className="inp" inputMode="decimal" style={{maxWidth:110}} value={LADDER.includes(price)?"":(price??"")} placeholder="QR" onChange={e=>setPrice(parseFloat(e.target.value)||null)}/></div>
+              {price!==sys.price && <ReasonBox what="price" value={why.price} onChange={v=>setWhy(w=>({...w,price:v}))}/>}
+            </div>
+          ) : (
+            <div className="ladder"><button className="on">{price}</button></div>
+          )}
+          {err && <div className="note bad">{err}</div>}
+          <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14,flexWrap:"wrap"}}>
+            <button className="btn ghost" onClick={()=>setStep(4)}>← Back</button>
+            {!me.isAdmin && pr.special && <button className="btn amber" disabled={saving} onClick={()=>save("processing",{notes:"Possible special edition – needs admin pricing",special_price:true})}>Set aside for admin pricing</button>}
+            <button className="btn" disabled={needWhy||!price} onClick={()=>setStep(6)}>Next: sort →</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---- STEP 6: sort ---- */
+  const needWhyCat = me.isAdmin && cat!==sys.category && !why.category.trim();
+  return (
+    <div>{stepper}
+      <div className="card">
+        <h2>6 · Which pile does it go in?</h2>
+        <div className="catbanner"><div style={{fontSize:13,fontWeight:800,opacity:.8}}>SORT INTO</div><div className="big">{cat}</div>
+          <div style={{fontSize:13,marginTop:6,opacity:.85}}>Price {price} QR · {d.condition&&CONDITIONS[d.condition].label}</div></div>
+        <p className="hint">Children's = under 12. Adults = 12 and over (including teen/young adult books).</p>
+        {me.isAdmin && (
+          <div><label className="lbl">Admin: change the category</label>
+            <select className="inp" value={cat} onChange={e=>setCat(e.target.value)}>{CATS.map(c=><option key={c}>{c}</option>)}</select>
+            {cat!==sys.category && <ReasonBox what="category" value={why.category} onChange={v=>setWhy(w=>({...w,category:v}))}/>}
+          </div>)}
+        {err && <div className="note bad">{err}</div>}
+        <div style={{display:"flex",gap:8,justifyContent:"space-between",marginTop:14}}>
+          <button className="btn ghost" onClick={()=>setStep(5)}>← Back</button>
+          <button className="btn" disabled={saving||needWhyCat} onClick={()=>save("ready")}>{saving?"Saving…":"✔ Save book"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── INVENTORY ───────────── */
+function Inventory({me,onResume}){
+  const [rows,setRows]=useState(null); const [f,setF]=useState("ready"); const [cat,setCat]=useState("all"); const [s,setS]=useState("");
+  const [open,setOpen]=useState(null);
+  async function load(){ const {data} = await sb.from("bfg_stock").select("*").order("created_at",{ascending:false}).limit(2000); setRows(data||[]); }
+  useEffect(()=>{load();},[]);
+  const stats = useMemo(()=>{
+    const r = rows||[]; const ready = r.filter(x=>x.status==="ready");
+    return {ready:ready.length, value:ready.reduce((a,x)=>a+Number(x.price||0),0), sold:r.filter(x=>x.status==="sold").length,
+      raised:r.filter(x=>x.status==="sold").reduce((a,x)=>a+Number(x.sold_price||0),0), discarded:r.filter(x=>x.status==="discarded").length,
+      recycled:r.filter(x=>x.status==="recycled").length, review:r.filter(x=>x.status==="processing").length};
+  },[rows]);
+  const shown = useMemo(()=>(rows||[]).filter(x=>{
+    if(f==="review" ? x.status!=="processing" : (f!=="all" && x.status!==f)) return false;
+    if(cat!=="all" && x.sort_category!==cat) return false;
+    if(s){ const t = norm([x.title,x.author,x.isbn].join(" ")); if(!t.includes(norm(s))) return false; }
+    return true;
+  }),[rows,f,cat,s]);
+  function csv(){
+    const cols = ["created_at","isbn","title","author","status","condition","price","sort_category","suitability","sold_price"];
+    const esc = v => '"'+String(v??"").replace(/"/g,'""')+'"';
+    const txt = [cols.join(",")].concat(shown.map(r=>cols.map(c=>esc(r[c])).join(","))).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt],{type:"text/csv"})); a.download = "books-for-good-"+new Date().toISOString().slice(0,10)+".csv"; a.click();
+  }
+  if(!rows) return <Spinner/>;
+  return (
+    <div>
+      <div className="stats">
+        <div className="stat"><b>{stats.ready}</b><span>ready to sell</span></div>
+        <div className="stat"><b>{stats.value} QR</b><span>shelf value</span></div>
+        <div className="stat"><b>{stats.sold}</b><span>sold</span></div>
+        <div className="stat"><b>{stats.raised} QR</b><span>raised so far</span></div>
+        <div className="stat"><b>{stats.review}</b><span>need an admin</span></div>
+        <div className="stat"><b>{stats.discarded}</b><span>discarded</span></div>
+        <div className="stat"><b>{stats.recycled}</b><span>recycled</span></div>
+      </div>
+      <div className="row" style={{marginBottom:10}}>
+        <select className="inp" value={f} onChange={e=>setF(e.target.value)}><option value="ready">Ready to sell</option><option value="review">In progress / needs admin</option><option value="sold">Sold</option><option value="discarded">Discarded</option><option value="recycled">Recycled</option><option value="all">Everything</option></select>
+        <select className="inp" value={cat} onChange={e=>setCat(e.target.value)}><option value="all">All categories</option>{CATS.map(c=><option key={c}>{c}</option>)}</select>
+        <input className="inp" placeholder="Search title, author, ISBN" value={s} onChange={e=>setS(e.target.value)} style={{flex:"2 1 200px"}}/>
+        <button className="btn ghost sm" onClick={csv}>⬇ CSV</button>
+      </div>
+      <div className="tbl-wrap"><table><thead><tr><th>Book</th><th>Category</th><th>Cond.</th><th>Price</th><th>Status</th><th>Added</th></tr></thead>
+        <tbody>{shown.map(r=>(
+          <tr key={r.id} className="click" onClick={()=>setOpen(r)}>
+            <td dir="auto"><b>{r.title}</b><div style={{fontSize:11.5,color:"#5a7060"}}>{r.author} {r.admin_edited?" · ✏️ admin-edited":""}</div></td>
+            <td>{r.sort_category||"—"}</td><td>{r.condition?CONDITIONS[r.condition].label:"—"}</td><td>{qr(r.price)}</td>
+            <td><span className="pill" style={{background:r.status==="ready"?"#eaf5ec":r.status==="sold"?"#e8f0fe":r.status==="processing"?"#fef8ec":"#fdeaea"}}>{STATUS_LABEL[r.status]}</span></td>
+            <td>{fmtDate(r.created_at)}</td></tr>))}
+          {!shown.length && <tr><td colSpan={6} style={{textAlign:"center",padding:24,color:"#5a7060"}}>No books here.</td></tr>}</tbody></table></div>
+      {open && <Detail me={me} row={open} onClose={()=>setOpen(null)} onSaved={()=>{setOpen(null);load();}} onResume={r=>{setOpen(null);onResume(r);}}/>}
+    </div>
+  );
+}
+
+function Detail({me,row,onClose,onSaved,onResume}){
+  const [suit,setSuit]=useState(row.suitability); const [price,setPrice]=useState(row.price);
+  const [cat,setCat]=useState(row.sort_category||CATS[2]); const [notes,setNotes]=useState(row.notes||"");
+  const [why,setWhy]=useState({s:"",p:"",c:""}); const [busy,setBusy]=useState(false); const [err,setErr]=useState("");
+  const [soldPrice,setSoldPrice]=useState(row.price);
+  const chS = suit!==row.suitability, chP = Number(price)!==Number(row.price), chC = cat!==row.sort_category;
+  const missing = (chS&&!why.s.trim())||(chP&&!why.p.trim())||(chC&&!why.c.trim());
+  async function saveEdits(){
+    setBusy(true); setErr("");
+    try{
+      const upd = {notes, admin_edited: row.admin_edited||chS||chP||chC};
+      if(chP) upd.price = price===""||price==null?null:Number(price);
+      if(chC) upd.sort_category = cat;
+      if(chS){ upd.suitability = suit; if(suit==="discard"){ upd.status="discarded"; upd.discard_reason=why.s.trim(); } }
+      const {error} = await sb.from("bfg_stock").update(upd).eq("id",row.id); if(error) throw error;
+      const base = {stock_id:row.id,isbn:row.isbn,title:row.title,author:row.author,series:row.series,categories:row.categories||[]};
+      const ovr = [];
+      if(chS) ovr.push({...base,kind:"suitability",original_value:row.suitability,new_value:suit,reason:why.s.trim()});
+      if(chP) ovr.push({...base,kind:"price",original_value:String(row.price??""),new_value:String(price),original_numeric:row.price,new_numeric:Number(price),reason:why.p.trim()});
+      if(chC) ovr.push({...base,kind:"category",original_value:row.sort_category,new_value:cat,reason:why.c.trim()});
+      if(ovr.length){ const {error:e2} = await sb.from("bfg_stock_overrides").insert(ovr); if(e2) throw e2; }
+      onSaved();
+    }catch(e){ setErr("Couldn't save: "+(e.message||e)); setBusy(false); }
+  }
+  async function setStatus(status,extra){
+    setBusy(true); const {error} = await sb.from("bfg_stock").update({status,...(extra||{})}).eq("id",row.id);
+    if(error){ setErr(error.message); setBusy(false); } else onSaved();
+  }
+  async function del(){ if(!confirm("Delete this book record for good?")) return; setBusy(true); const {error}=await sb.from("bfg_stock").delete().eq("id",row.id); if(error){setErr(error.message);setBusy(false);} else onSaved(); }
+  return (
+    <div className="modal-bg" onClick={onClose}><div className="modal" onClick={e=>e.stopPropagation()}>
+      <div className="bookcard">{row.cover_url?<img src={row.cover_url} alt=""/>:null}<div><div className="t" dir="auto">{row.title}</div><div className="m" dir="auto">{row.author} · ISBN {row.isbn||"—"}</div>
+        <div className="m">{STATUS_LABEL[row.status]} · {row.condition?CONDITIONS[row.condition].label:"no condition yet"} · {row.sort_category||"not sorted"}</div></div></div>
+      {(row.suitability_reasons||[]).length>0 && <ul style={{margin:"10px 0 0 18px",fontSize:12.5,color:"#5a7060"}}>{row.suitability_reasons.map((r,i)=><li key={i}>{r}</li>)}</ul>}
+      {(row.price_reasons||[]).length>0 && <details style={{marginTop:8,fontSize:12.5,color:"#5a7060"}}><summary>How the price was worked out</summary><ul style={{marginLeft:18}}>{row.price_reasons.map((r,i)=><li key={i}>{r}</li>)}</ul></details>}
+      {row.status==="processing" && me.isAdmin && <div className="note warn">This book hasn't finished processing{row.notes?": "+row.notes:""}. <button className="btn sm" style={{marginLeft:6}} onClick={()=>onResume(row)}>Continue processing →</button></div>}
+      {me.isAdmin ? (<div>
+        <label className="lbl">Suitability decision</label>
+        <select className="inp" value={suit} onChange={e=>setSuit(e.target.value)}><option value="sell">OK to sell</option><option value="review">Needs check</option><option value="discard">Do not sell – discard</option></select>
+        {chS && <ReasonBox what="suitability decision" value={why.s} onChange={v=>setWhy(w=>({...w,s:v}))}/>}
+        <div className="row"><div><label className="lbl">Price (QR)</label><input className="inp" inputMode="decimal" value={price??""} onChange={e=>setPrice(e.target.value)}/></div>
+          <div><label className="lbl">Category</label><select className="inp" value={cat} onChange={e=>setCat(e.target.value)}>{CATS.map(c=><option key={c}>{c}</option>)}</select></div></div>
+        {chP && <ReasonBox what="price" value={why.p} onChange={v=>setWhy(w=>({...w,p:v}))}/>}
+        {chC && <ReasonBox what="category" value={why.c} onChange={v=>setWhy(w=>({...w,c:v}))}/>}
+        <label className="lbl">Notes</label><input className="inp" value={notes} onChange={e=>setNotes(e.target.value)}/>
+        {err && <div className="note bad">{err}</div>}
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:14}}>
+          <button className="btn" disabled={busy||missing} onClick={saveEdits}>Save changes</button>
+          {row.status==="ready" && <><input className="inp" inputMode="decimal" style={{maxWidth:90}} value={soldPrice??""} onChange={e=>setSoldPrice(e.target.value)} title="Sold price"/><button className="btn ghost" disabled={busy} onClick={()=>setStatus("sold",{sold_at:new Date().toISOString(),sold_price:Number(soldPrice)||0})}>Mark sold</button></>}
+          {row.status==="sold" && <button className="btn ghost" disabled={busy} onClick={()=>setStatus("ready",{sold_at:null,sold_price:null})}>Undo sold</button>}
+          <button className="btn ghost" onClick={onClose}>Close</button>
+          <button className="btn red sm" disabled={busy} onClick={del} style={{marginLeft:"auto"}}>Delete</button>
+        </div></div>
+      ) : (<div style={{marginTop:14}}><p className="hint">Price {qr(row.price)}. Only admins can edit a book once it's been processed.</p><button className="btn ghost" onClick={onClose}>Close</button></div>)}
+    </div></div>
+  );
+}
+
+/* ───────────── LEARNING LOG ───────────── */
+function LearningLog({me}){
+  const [rows,setRows]=useState(null);
+  async function load(){ const {data} = await sb.from("bfg_stock_overrides").select("*").order("created_at",{ascending:false}).limit(500); setRows(data||[]); }
+  useEffect(()=>{load();},[]);
+  async function del(id){ if(!confirm("Remove this lesson? The system will stop using it.")) return; await sb.from("bfg_stock_overrides").delete().eq("id",id); load(); }
+  if(!rows) return <Spinner/>;
+  return (
+    <div>
+      <div className="card"><h2>What the system has learned</h2>
+        <p className="hint">Every time an admin changes a suggestion, the reason is saved here. For the same ISBN the system follows the admin's decision; for the same author it nudges prices and shows the reason to whoever is processing the next book – and the AI check is shown these lessons too. Remove any lesson that's no longer right.</p></div>
+      <div className="tbl-wrap"><table><thead><tr><th>Date</th><th>Book</th><th>Changed</th><th>Reason</th>{me.isAdmin&&<th></th>}</tr></thead>
+        <tbody>{rows.map(o=>(
+          <tr key={o.id}><td>{fmtDate(o.created_at)}</td><td dir="auto"><b>{o.title}</b><div style={{fontSize:11.5,color:"#5a7060"}}>{o.author}</div></td>
+            <td><span className="pill" style={{background:"#eaf5ec"}}>{o.kind}</span><div style={{fontSize:12}}>{o.original_value||"—"} → <b>{o.new_value}</b></div></td>
+            <td>{o.reason}</td>{me.isAdmin&&<td><button className="btn ghost sm" onClick={()=>del(o.id)}>Remove</button></td>}</tr>))}
+          {!rows.length && <tr><td colSpan={5} style={{textAlign:"center",padding:24,color:"#5a7060"}}>Nothing yet. When an admin changes a decision or price, it will show up here.</td></tr>}</tbody></table></div>
+    </div>
+  );
+}
+
+/* ───────────── TEAM ───────────── */
+function Team(){
+  const [team,setTeam]=useState(null); const [q,setQ]=useState(""); const [found,setFound]=useState([]); const [msg,setMsg]=useState("");
+  async function load(){
+    const {data:t} = await sb.from("bfg_stock_team").select("user_id,created_at");
+    const ids = (t||[]).map(x=>x.user_id);
+    let names = {};
+    if(ids.length){ const {data:p} = await sb.from("profiles").select("id,first_name,surname").in("id",ids); (p||[]).forEach(x=>names[x.id]=[x.first_name,x.surname].filter(Boolean).join(" ")); }
+    setTeam((t||[]).map(x=>({...x,name:names[x.user_id]||x.user_id})));
+  }
+  useEffect(()=>{load();},[]);
+  async function search(){
+    setMsg(""); if(q.trim().length<2) return;
+    const t = q.trim();
+    const {data} = await sb.from("profiles").select("id,first_name,surname,role").or("first_name.ilike.%"+t+"%,surname.ilike.%"+t+"%").limit(12);
+    setFound(data||[]); if(!(data||[]).length) setMsg("No volunteer found with that name.");
+  }
+  async function add(id){ const {error} = await sb.from("bfg_stock_team").insert({user_id:id}); if(error) setMsg(error.message); else {setFound([]);setQ("");load();} }
+  async function rm(id){ await sb.from("bfg_stock_team").delete().eq("user_id",id); load(); }
+  if(!team) return <Spinner/>;
+  return (
+    <div className="card"><h2>Sorting team</h2>
+      <p className="hint">Admins can always use this portal. Add volunteers here so they can scan, check and price books. They can't change decisions or prices – only admins can.</p>
+      {team.map(m=><div key={m.user_id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:"1px solid #e0eee2"}}><span style={{fontWeight:700}}>{m.name}</span><button className="btn ghost sm" onClick={()=>rm(m.user_id)}>Remove</button></div>)}
+      {!team.length && <p className="hint">No volunteers added yet.</p>}
+      <label className="lbl">Add a volunteer (search by name)</label>
+      <div className="row" style={{alignItems:"stretch"}}><input className="inp" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==="Enter"&&search()} placeholder="First or last name" style={{flex:"2 1 200px"}}/><button className="btn" onClick={search}>Search</button></div>
+      {msg && <div className="note warn">{msg}</div>}
+      {found.map(p=><div key={p.id} className="result" onClick={()=>add(p.id)}><div style={{fontWeight:800}}>{[p.first_name,p.surname].filter(Boolean).join(" ")||p.id} <span style={{fontWeight:600,color:"#5a7060",fontSize:12}}>· {p.role||"no role"} · tap to add</span></div></div>)}
+    </div>
+  );
+}
+
+/* ───────────── APP ───────────── */
+function App(){
+  const [state,setState]=useState({loading:true,session:null,me:null,denied:false});
+  const [tab,setTab]=useState("process"); const [resume,setResume]=useState(null);
+
+  async function init(session){
+    if(!session){ setState({loading:false,session:null,me:null,denied:false}); return; }
+    const uid = session.user.id;
+    const {data:p} = await sb.from("profiles").select("role,first_name").eq("id",uid).maybeSingle();
+    const isAdmin = !!p && ["admin","superadmin"].includes(p.role);
+    let staff = isAdmin;
+    if(!isAdmin){ const {data:t} = await sb.from("bfg_stock_team").select("user_id").eq("user_id",uid).maybeSingle(); staff = !!t; }
+    if(!staff){ setState({loading:false,session,me:null,denied:true}); return; }
+    setState({loading:false,session,me:{isAdmin,name:(p&&p.first_name)||"there",id:uid},denied:false});
+  }
+  useEffect(()=>{
+    sb.auth.getSession().then(({data})=>init(data.session));
+    const {data:sub} = sb.auth.onAuthStateChange((ev,session)=>{ if(ev==="SIGNED_IN"||ev==="SIGNED_OUT") init(session); });
+    return ()=>sub.subscription.unsubscribe();
+  },[]);
+  const signOut = async()=>{ await sb.auth.signOut(); };
+
+  if(state.loading) return <div style={{padding:60}}><Spinner/></div>;
+  if(!state.session) return <LoginScreen/>;
+  if(state.denied) return (
+    <div className="login-page"><div className="login-card"><div className="login-logo"><img src={LOGO} alt=""/></div><h1>No access yet</h1>
+      <p style={{fontSize:14,margin:"12px 0 18px",color:"#5a7060"}}>Your account isn't on the BFG-Sorting team. Ask an admin to add you.</p>
+      <div className="login-body"><button onClick={signOut}>Sign out</button></div></div></div>);
+  const me = state.me;
+  const tabs = [["process","📖 Process a book"],["inventory","📚 Inventory"],["learning","🧠 Learning log"]].concat(me.isAdmin?[["team","👥 Team"]]:[]);
+  return (
+    <div>
+      <div className="topbar">
+        <div className="topbar-left"><div className="topbar-logo"><img src={LOGO} alt="Feed a Friend"/></div>
+          <div><h1>BFG-Sorting</h1><small>Hi {me.name}{me.isAdmin?" · admin":""}</small></div></div>
+        <button className="topbar-btn" onClick={signOut}>Sign out</button>
+      </div>
+      <div className="tabs">{tabs.map(([k,l])=><button key={k} className={"tab"+(tab===k?" active":"")} onClick={()=>setTab(k)}>{l}</button>)}</div>
+      <div className="main">
+        {tab==="process" && <Wizard me={me} resume={resume} onResumeDone={()=>setResume(null)}/>}
+        {tab==="inventory" && <Inventory me={me} onResume={r=>{setResume(r);setTab("process");}}/>}
+        {tab==="learning" && <LearningLog me={me}/>}
+        {tab==="team" && me.isAdmin && <Team/>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
