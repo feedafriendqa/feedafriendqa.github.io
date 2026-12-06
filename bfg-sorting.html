@@ -437,7 +437,8 @@ function Wizard({me,resume,onResumeDone,goInventory}){
     const prec = await fetchPrecedents(d);
     const kw = keywordScreen(d);
     let ai = null;
-    if(useAI){
+    const decidedBefore = prec.some(p=>p.kind==="suitability" && p.match==="isbn"); // admin already ruled on this exact book: no AI call needed
+    if(useAI && !decidedBefore){
       try{
         const {data,error} = await sb.functions.invoke("bfg-assess",{body:{book:{title:d.title,author:d.author,isbn:d.isbn,description:d.description,categories:d.categories,published_year:d.published_year,page_count:d.page_count,language:d.language,ratings_count:d.ratings_count,average_rating:d.average_rating},
           precedents:prec.map(p=>({kind:p.kind,title:p.title,author:p.author,original_value:p.original_value,new_value:p.new_value,reason:p.reason}))}});
@@ -447,7 +448,7 @@ function Wizard({me,resume,onResumeDone,goInventory}){
     const res = combineSuitability(d,kw,ai,prec);
     const lang = d.language || (ai&&ai.language) || normLang("",d.title);
     if(!d.language) set("language",lang);
-    setA({loading:false,prec,...res,aiFailed:useAI&&!ai});
+    setA({loading:false,prec,...res,aiFailed:useAI&&!decidedBefore&&!ai});
     setDecision(res.verdict); setSys(s=>({...s,suitability:res.verdict}));
     if(ai && ai.not_for_library) set("not_for_library",true);
   }
