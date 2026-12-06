@@ -103,3 +103,9 @@ create policy bfg_team_all on public.bfg_stock_team for all to authenticated usi
 
 -- added after first build: colour dot on spine (red = 12+ age warning)
 alter table public.bfg_stock add column if not exists colour_dot text check (colour_dot in ('none','removed','red_12plus'));
+
+-- helper functions are only for signed-in users, not anonymous callers
+revoke execute on function public.bfg_is_admin() from anon, public;
+revoke execute on function public.bfg_is_staff() from anon, public;
+grant execute on function public.bfg_is_admin() to authenticated;
+grant execute on function public.bfg_is_staff() to authenticated;
