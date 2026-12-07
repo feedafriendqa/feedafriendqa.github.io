@@ -923,6 +923,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
     if(error){st("Error: "+error.message);return;}
     st("✓ Checked in!"); load();
   };
+  const actualH=s=>s.checked_in&&s.checked_out?Math.round((new Date(s.checked_out)-new Date(s.checked_in))/36000)/100:"";
   const checkOut=async(id,oppId,volId,volName,title,proj,checkinTime)=>{
     const now=new Date();
     const checkoutISO=now.toISOString();
@@ -1563,7 +1564,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                     s.status||"",
                     s.checked_in?new Date(s.checked_in).toLocaleTimeString():"",
                     s.checked_out?new Date(s.checked_out).toLocaleTimeString():"",
-                    s.checked_in&&s.checked_out?o.hours:"",
+                    s.auto_closed?o.hours+" (auto-closed)":actualH(s),
                     s.did_not_attend?"Yes":"",
                   ].map(v=>`"${v}"`).join(","))];
                   const b=new Blob([lines.join("\n")],{type:"text/csv"});
@@ -1608,7 +1609,9 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                   })()}
                   {s.checked_in&&!s.checked_out&&!s.did_not_attend&&(()=>{const now=new Date();const eventDate=new Date(o.date+"T"+(o.start_time||"00:00")+":00");const minsUntil=(eventDate-now)/60000;const canCheckout=minsUntil<=30&&minsUntil>-((o.hours||2)*60+120);return canCheckout&&<button onClick={()=>checkOut(s.id,o.id,s.volunteer_id,(s.profiles?.first_name+" "+s.profiles?.surname).trim(),o.title,o.project,s.checked_in)} style={{background:"#7C3AED",color:"#fff",border:"none",borderRadius:6,padding:"5px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>🏁 Check Out</button>;})()}
                   {s.did_not_attend&&<span style={{fontSize:11,color:"#D97706",fontWeight:700,background:"#FEF3C7",padding:"3px 8px",borderRadius:20}}>❌ DNA</span>}
-                  {s.checked_out&&<span style={{fontSize:11,color:"#7C3AED",fontWeight:700,background:"#F3E8FF",padding:"3px 8px",borderRadius:20}}>✅ {o.hours}h</span>}
+                  {s.checked_out&&(s.auto_closed
+                    ?<span title="Nobody checked this person out, so the scheduled hours were used. Correct them if they left earlier." style={{fontSize:11,color:"#92400E",fontWeight:700,background:"#FEF3C7",padding:"3px 8px",borderRadius:20}}>⚠ Auto-closed · {o.hours}h</span>
+                    :<span style={{fontSize:11,color:"#7C3AED",fontWeight:700,background:"#F3E8FF",padding:"3px 8px",borderRadius:20}}>✅ {actualH(s)}h</span>)}
                 </div>
               </div>)}
             </div>}
