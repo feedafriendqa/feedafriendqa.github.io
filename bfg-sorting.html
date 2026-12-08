@@ -272,13 +272,24 @@ function bestsellerHit(d){
   const L = window.__bsList||[]; if(!L.length) return null;
   const sp = x => " "+norm(String(x||"")).replace(/[^\p{L}\p{N}]+/gu," ").trim()+" ";
   const t = sp(d.title), se = sp(d.series), a = sp(d.author);
+  const sur = x => { const w = sp(x).trim().split(" ").filter(Boolean); return w.length?w[w.length-1]:""; };
+  let best = null;
   for(const r of L){
     const n = sp(r.name); if(n.trim().length<4) continue;
-    if(r.kind==="title"){ const words = n.trim().split(" ").length; if(t===n || (words>1 && t.startsWith(n))) return r; }
-    else if(r.kind==="series"){ if(t.includes(n) || se.includes(n)) return r; }
-    else if(r.kind==="author"){ if(a.includes(n)) return r; }
+    let ok = false;
+    if(r.kind==="title"){
+      const words = n.trim().split(" ").length;
+      ok = t===n || (words>1 && t.startsWith(n));
+      // when both sides know the author, the surname must agree (stops "Quiet" matching a different book)
+      if(ok && r.author && d.author){ const rs = sur(r.author); if(rs && !a.includes(" "+rs+" ")) ok = false; }
+    }
+    else if(r.kind==="series"){
+      ok = t.includes(n) || se.includes(n) || a.includes(n); // pen-names like "Geronimo Stilton" appear as the author
+    }
+    else if(r.kind==="author"){ ok = a.includes(n); }
+    if(ok){ if(r.tier!=="classic") return r; best = best||r; }
   }
-  return null;
+  return best;
 }
 function suggestPrice(d, cond, ai, prec){
   // Calibrated on Jaffrin's re-pricing of 15 books (Dec 2026):
@@ -289,8 +300,10 @@ function suggestPrice(d, cond, ai, prec){
   reasons.push("Condition: "+(CONDITIONS[cond]||{}).label+" (starts at "+LADDER[base]+" QR)");
   const sg = {...((ai&&ai.signals)||{})};
   const hit = bestsellerHit(d);
-  if(hit && !sg.bestseller){ sg.bestseller = true; reasons.push("On the bestseller list ("+hit.kind+": "+hit.name+")"); }
+  if(hit && hit.tier==="classic"){ if(!sg.bestseller){ sg.classic = true; reasons.push("Classic on the list ("+hit.name+") – one step lower than a modern bestseller"); } }
+  else if(hit && !sg.bestseller){ sg.bestseller = true; reasons.push("On the bestseller list ("+hit.kind+": "+hit.name+")"); }
   const popular = [];
+  if(sg.classic) popular.push("classic");
   if(sg.award_winning) popular.push("award-winning");
   if(sg.popular_series) popular.push("popular series");
   if(sg.popular_subject) popular.push("popular subject");
@@ -873,12 +886,12 @@ function Detail({me,row,onClose,onSaved,onResume}){
 /* ───────────── BESTSELLER LIST (admin) ───────────── */
 function Bestsellers(){
   const [rows,setRows]=useState(null); const [q,setQ]=useState(""); const [k,setK]=useState("all");
-  const [nk,setNk]=useState("series"); const [nn,setNn]=useState(""); const [na,setNa]=useState(""); const [err,setErr]=useState(""); const [busy,setBusy]=useState(false);
-  async function load(){ const {data,error} = await sb.from("bfg_bestsellers").select("*").order("kind").order("name").limit(5000); if(error) setErr(error.message); setRows(data||[]); window.__bsList=(data||[]); }
+  const [nt,setNt]=useState("bestseller"); const [nk,setNk]=useState("series"); const [nn,setNn]=useState(""); const [na,setNa]=useState(""); const [err,setErr]=useState(""); const [busy,setBusy]=useState(false);
+  async function load(){ const {data,error} = await sb.from("bfg_bestsellers").select("*").order("kind").order("name").limit(5000); if(error) setErr(error.message); setRows(data||[]); window.__bsDb=(data||[]); loadBestsellers(); }
   useEffect(()=>{load();},[]);
   async function add(){
     const name = nn.trim(); if(!name) return; setBusy(true); setErr("");
-    const {error} = await sb.from("bfg_bestsellers").insert({kind:nk,name,author:na.trim()||null,source:"Added by admin"});
+    const {error} = await sb.from("bfg_bestsellers").insert({kind:nk,name,author:na.trim()||null,tier:nt,source:"Added by admin"});
     if(error) setErr(error.code==="23505"?"That one is already on the list.":error.message); else { setNn(""); setNa(""); await load(); }
     setBusy(false);
   }
@@ -890,11 +903,12 @@ function Bestsellers(){
     <div>
       <div className="card">
         <h2>Bestseller list</h2>
-        <p className="hint">Anything on this list is treated as a best seller when pricing (a book matches by its title, its series, or its author). Add the series and authors you keep seeing. Removing one only affects future books.</p>
+        <p className="hint">(The 1,500-book master list is built in and isn't shown here; this screen is for books you add.) Anything on this list is treated as a best seller when pricing (a book matches by its title, its series, or its author). Add the series and authors you keep seeing. Removing one only affects future books.</p>
         <div className="row">
           <select className="inp" value={nk} onChange={e=>setNk(e.target.value)} style={{maxWidth:130}}><option value="series">Series</option><option value="title">Book title</option><option value="author">Author</option></select>
           <input className="inp" placeholder={nk==="author"?"Author name":nk==="series"?"Series name, e.g. Dog Man":"Exact book title"} value={nn} onChange={e=>setNn(e.target.value)} style={{flex:"2 1 200px"}}/>
           {nk!=="author" && <input className="inp" placeholder="Author (optional)" value={na} onChange={e=>setNa(e.target.value)} style={{flex:"1 1 150px"}}/>}
+          <select className="inp" value={nt} onChange={e=>setNt(e.target.value)} style={{maxWidth:150}}><option value="bestseller">Bestseller</option><option value="classic">Classic (1 step lower)</option></select>
           <button className="btn" disabled={busy||!nn.trim()} onClick={add}>Add</button>
         </div>
         {err && <div className="note bad">{err}</div>}
@@ -904,7 +918,7 @@ function Bestsellers(){
         <input className="inp" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)} style={{flex:"2 1 200px"}}/>
       </div>
       <div className="tbl-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Author</th><th>Source</th><th></th></tr></thead>
-        <tbody>{shown.map(r=>(<tr key={r.id}><td><span className="pill">{KL[r.kind]}</span></td><td dir="auto"><b>{r.name}</b></td><td dir="auto">{r.author||"—"}</td><td style={{fontSize:11.5,color:"#5a7060"}}>{r.source||""}</td><td><button className="btn red sm" onClick={()=>del(r)}>Remove</button></td></tr>))}
+        <tbody>{shown.map(r=>(<tr key={r.id}><td><span className="pill">{KL[r.kind]}</span>{r.tier==="classic" && <span className="pill" style={{marginLeft:4}}>classic</span>}</td><td dir="auto"><b>{r.name}</b></td><td dir="auto">{r.author||"—"}</td><td style={{fontSize:11.5,color:"#5a7060"}}>{r.source||""}</td><td><button className="btn red sm" onClick={()=>del(r)}>Remove</button></td></tr>))}
           {!shown.length && <tr><td colSpan={5} style={{textAlign:"center",padding:24,color:"#5a7060"}}>Nothing matches.</td></tr>}</tbody></table></div>
     </div>
   );
@@ -965,6 +979,12 @@ function Team(){
 }
 
 /* ───────────── APP ───────────── */
+async function loadBestsellers(){
+  let db = [], file = [];
+  try{ const {data} = await sb.from("bfg_bestsellers").select("id,kind,name,author,tier,source").limit(5000); db = data||[]; }catch(e){}
+  try{ const r = await fetch("bfg-bestsellers.json?v=1"); if(r.ok) file = (await r.json()).map(x=>({kind:x[0],name:x[1],author:x[2],tier:x[3],source:"Master list (Excel)",fromFile:true})); }catch(e){}
+  window.__bsDb = db; window.__bsList = db.concat(file);
+}
 function App(){
   const [state,setState]=useState({loading:true,session:null,me:null,denied:false});
   const [tab,setTab]=useState("process"); const [resume,setResume]=useState(null);
@@ -977,7 +997,7 @@ function App(){
     let staff = isAdmin;
     if(!isAdmin){ const {data:t} = await sb.from("bfg_stock_team").select("user_id").eq("user_id",uid).maybeSingle(); staff = !!t; }
     if(!staff){ setState({loading:false,session,me:null,denied:true}); return; }
-    try{ const {data:bs} = await sb.from("bfg_bestsellers").select("kind,name,author").limit(5000); window.__bsList = bs||[]; }catch(e){ window.__bsList = []; }
+    await loadBestsellers();
     setState({loading:false,session,me:{isAdmin,name:(p&&p.first_name)||"there",fullName:(p&&[p.first_name,p.surname].filter(Boolean).join(" "))||session.user.email||"Unknown",id:uid},denied:false});
   }
   useEffect(()=>{
