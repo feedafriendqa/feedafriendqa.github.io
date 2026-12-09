@@ -585,6 +585,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
         <div class="scanned-field"><span data-en="QID" data-ar="الرقم الشخصي">QID</span><b data-field="qid"></b></div>
         <div class="scanned-field"><span data-en="Date of birth" data-ar="تاريخ الميلاد">Date of birth</span><b data-field="dob"></b></div>
         <div class="scanned-field"><span data-en="Gender" data-ar="الجنس">Gender</span><b data-field="gender"></b></div>
+        <div class="scanned-field"><span data-en="Nationality" data-ar="الجنسية">Nationality</span><b data-field="nationality"></b></div>
+        <div class="scanned-field"><span data-en="ID expires" data-ar="تاريخ انتهاء البطاقة">ID expires</span><b data-field="expiry"></b></div>
         ${opts.isPrimary ? `<div class="verify-box" data-verify-box style="display:none;"><div class="verify-status pending" data-verify-status></div></div>` : ''}
       </div>
     `;
@@ -624,13 +626,18 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
         member.qid_number = result.qid_number;
         member.full_name = result.name;
-        member.gender = (result.gender || '').toLowerCase().startsWith('f') ? 'female' : 'male';
+        const g = (result.gender || '').toLowerCase();
+        member.gender = g.startsWith('f') ? 'female' : g.startsWith('m') ? 'male' : null;
         member.dob = result.dob || null;
+        member.nationality = result.nationality || null;
+        member.qid_expiry = result.expiry || null;
 
         card.querySelector('[data-field="name"]').textContent = result.name || '—';
         card.querySelector('[data-field="qid"]').textContent = result.qid_number || '—';
         card.querySelector('[data-field="dob"]').textContent = result.dob || '—';
         card.querySelector('[data-field="gender"]').textContent = result.gender || '—';
+        card.querySelector('[data-field="nationality"]').textContent = result.nationality || '—';
+        card.querySelector('[data-field="expiry"]').textContent = result.expiry || '—';
         card.querySelector('[data-scanned-info]').classList.add('show');
         scanZone.classList.remove('scanning');
         scanZone.classList.add('done');
@@ -741,6 +748,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       full_name: m.full_name,
       dob: m.dob ? convertDob(m.dob) : null,
       gender: m.gender,
+      nationality: m.nationality || null,
+      qid_expiry: m.qid_expiry ? convertDob(m.qid_expiry) : null,
       friend_id: m.friend_id || null
     }));
     await sb.from('share_care_receiver_members').insert(memberRecords);

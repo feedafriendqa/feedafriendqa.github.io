@@ -438,7 +438,7 @@ async function viewReceivers() {
       <div class="meta">${r.whatsapp ? waLink(r.whatsapp) + '<br>' : ''}${r.email ? esc(r.email) + '<br>' : ''}QID: <b>${esc(r.qid_number || 'none on file')}</b><br>${esc(r.location || '')}<br>Registered ${fmt(r.created_at)}</div>
       ${(r.needs_categories || []).length ? `<div class="badges">${r.needs_categories.map((c) => `<span class="badge">${esc(label(c))}</span>`).join('')}</div>` : ''}
       ${r.needs_notes ? `<p class="desc">${esc(r.needs_notes)}</p>` : ''}
-      ${(r.members || []).length ? `<div class="members"><b>Household</b>${r.members.map((m) => `<div>${esc(m.full_name || '—')} <span style="color:var(--muted)">${esc(m.relationship || (m.is_primary ? 'primary' : ''))}${m.dob ? ' · ' + esc(m.dob) : ''}</span></div>`).join('')}</div>` : ''}
+      ${(r.members || []).length ? `<div class="members"><b>Household</b>${r.members.map((m) => `<div>${esc(m.full_name || '—')} <span style="color:var(--muted)">${esc(m.relationship || (m.is_primary ? 'primary' : ''))}${m.gender ? ' · ' + esc(m.gender) : ''}${m.nationality ? ' · ' + esc(m.nationality) : ''}${m.dob ? ' · born ' + esc(m.dob) : ''}${m.qid_expiry ? ' · ID exp ' + esc(m.qid_expiry) + (m.qid_expiry < new Date().toISOString().slice(0, 10) ? ' (EXPIRED)' : '') : ''}</span></div>`).join('')}</div>` : ''}
     </div>
     <div class="card-actions">
       ${r.status === 'removed'
