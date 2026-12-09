@@ -881,6 +881,33 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     // Give-only: name is typed. Receiving: name comes from the QID scan instead.
     const effectiveFullName = wantsReceiver ? (primaryMember.full_name || fullNameTyped) : fullNameTyped;
 
+    if (!effectiveFullName && wantsReceiver) {
+      errorEl.textContent = currentLang === 'ar'
+        ? 'يرجى مسح بطاقتك الشخصية أولاً — نقرأ اسمك منها.'
+        : 'Please scan your QID first — we read your name from the card.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    if (!effectiveFullName) {
+      errorEl.textContent = currentLang === 'ar' ? 'يرجى إدخال اسمك الكامل.' : 'Please enter your full name.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    if (!username || !usernameAvailable) {
+      errorEl.textContent = currentLang === 'ar' ? 'يرجى اختيار اسم مستخدم متاح.' : 'Please choose an available username.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    if (!phone || !location) {
+      errorEl.textContent = currentLang === 'ar' ? 'يرجى إدخال رقم الهاتف والموقع.' : 'Please enter your phone number and location.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    if (!password || password.length < 6) {
+      errorEl.textContent = currentLang === 'ar' ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.' : 'Your password needs at least 6 characters.';
+      errorEl.style.display = 'block';
+      return;
+    }
     if (!effectiveFullName || !username || !usernameAvailable || !phone || !password || password.length < 6 || !location) {
       errorEl.textContent = currentLang === 'ar'
         ? 'يرجى إكمال جميع الحقول باسم مستخدم متاح وكلمة مرور من 6 أحرف على الأقل.'
