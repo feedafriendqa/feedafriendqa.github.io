@@ -372,6 +372,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     <div class="addr-panel" id="addrPanel">
       <div class="addr-head"><span id="addrTitle">Share a location</span><button type="button" id="addrClose" aria-label="Close">×</button></div>
       <div class="addr-safe" id="addrSafe"></div>
+      <label id="addrPhoneRow" style="display:none;margin:0 0 10px;gap:8px;align-items:center;font-weight:800;font-size:13px;"><input type="checkbox" id="addrPhone"> <span id="addrPhoneLbl">Also share my phone number</span></label>
       <div id="addrList"></div>
       <div class="addr-form">
         <label id="addrLabelLbl">Name this place</label>
@@ -741,8 +742,14 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       </div>`).join('');
   }
 
+  let myPhone = null;
+  function prettyPhone(raw){
+    const d = dialDigits(raw);
+    return /^974\d{8}$/.test(d) ? `+974 ${d.slice(3, 7)} ${d.slice(7)}` : (d ? '+' + d : '');
+  }
   function composeLocationMessage(label, address, url){
-    return ['📍 ' + label, address, url].filter(Boolean).join('\n');
+    const wantPhone = myPhone && document.getElementById('addrPhone').checked;
+    return ['📍 ' + label, address, url, wantPhone ? '📞 ' + prettyPhone(myPhone) : ''].filter(Boolean).join('\n');
   }
   async function sendRaw(body){
     const conversationKey = activeInterestId || activeRequestId;
@@ -758,7 +765,17 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   document.getElementById('addrBtn').addEventListener('click', async () => {
     const panel = document.getElementById('addrPanel');
     panel.classList.toggle('open');
-    if (panel.classList.contains('open')) { applyAddrLang(); await loadAddresses(); }
+    if (panel.classList.contains('open')) {
+      applyAddrLang();
+      document.getElementById('addrPhone').checked = false;
+      try {
+        const { data: me } = await sb.from('share_care_accounts').select('phone').eq('user_id', currentUserId).maybeSingle();
+        myPhone = (me && me.phone && dialDigits(me.phone)) ? me.phone : null;
+      } catch (_e) { myPhone = null; }
+      document.getElementById('addrPhoneRow').style.display = myPhone ? 'flex' : 'none';
+      if (myPhone) document.getElementById('addrPhoneLbl').textContent = AT('Also share my phone number', 'مشاركة رقم هاتفي أيضاً') + ' (' + prettyPhone(myPhone) + ')';
+      await loadAddresses();
+    }
   });
   document.getElementById('addrClose').addEventListener('click', () => document.getElementById('addrPanel').classList.remove('open'));
 
