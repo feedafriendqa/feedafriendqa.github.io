@@ -426,6 +426,16 @@ async function viewRequests() {
   }).join('')}</div>`;
 }
 
+const TRUST_ICON = {
+  faf: '<svg viewBox="0 0 80 84" aria-hidden="true"><path d="M40 4 L70 15 V40 C70 59 56 72 40 79 C24 72 10 59 10 40 V15 Z" fill="#08752F"/><path d="M40 57 C27 48 23 41 23 35 C23 29.5 27.5 26 32 26 C35.5 26 38.5 28 40 31 C41.5 28 44.5 26 48 26 C52.5 26 57 29.5 57 35 C57 41 53 48 40 57 Z" fill="#FFFFFF"/></svg>',
+  id: '<svg viewBox="0 0 80 84" aria-hidden="true"><rect x="6" y="16" width="68" height="48" rx="9" fill="#1D6FB8"/><circle cx="26" cy="35" r="6" fill="#FFFFFF"/><path d="M15 55 C15 47.5 20 44.5 26 44.5 C32 44.5 37 47.5 37 55 Z" fill="#FFFFFF"/><rect x="44" y="30" width="22" height="4" rx="2" fill="#FFFFFF"/><rect x="44" y="39" width="16" height="4" rx="2" fill="#FFFFFF"/><circle cx="62" cy="58" r="14" fill="#FFFFFF"/><circle cx="62" cy="58" r="11" fill="#1D6FB8"/><path d="M56.5 58.5 L60.5 62.5 L68 54.5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+function trustBadge(t) {
+  if (t === 'faf') return '<span class="badge b-verified" title="Checked and approved by Feed a Friend"><span style="display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:3px;">' + TRUST_ICON.faf.replace('<svg ', '<svg width="13" height="13" ') + '</span>FAF Verified</span>';
+  if (t === 'id') return '<span class="badge" style="background:#E6F0FA;color:#14507F" title="ID checked, circumstances not assessed"><span style="display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:3px;">' + TRUST_ICON.id.replace('<svg ', '<svg width="13" height="13" ') + '</span>ID Verified</span>';
+  return '';
+}
+
 async function viewReceivers() {
   const f = flt.receivers;
   const all = (await rpc('sc_admin_list_receivers'));
@@ -436,7 +446,7 @@ async function viewReceivers() {
   return bar + `<div class="grid">${list.map((r) => `<div class="card">
     <div class="card-body">
       <h3>${esc(r.full_name)}</h3>
-      <div class="badges">${badge(r.verified ? 'verified' : 'unverified')}${badge(r.status)}<span class="badge">${esc(r.household_type)}${r.household_size ? ' of ' + esc(r.household_size) : ''}</span>${(r.verified_sources || []).map((s) => `<span class="badge">via ${esc(s)}</span>`).join('')}</div>
+      <div class="badges">${trustBadge(r.trust)}${badge(r.verified ? 'verified' : 'unverified')}${badge(r.status)}<span class="badge">${esc(r.household_type)}${r.household_size ? ' of ' + esc(r.household_size) : ''}</span>${(r.verified_sources || []).map((s) => `<span class="badge">via ${esc(s)}</span>`).join('')}</div>
       <div class="meta">${r.whatsapp ? waLink(r.whatsapp) + '<br>' : ''}${r.email ? esc(r.email) + '<br>' : ''}QID: <b>${esc(r.qid_number || 'none on file')}</b><br>${esc(r.location || '')}<br>Registered ${fmt(r.created_at)}</div>
       ${(r.needs_categories || []).length ? `<div class="badges">${r.needs_categories.map((c) => `<span class="badge">${esc(label(c))}</span>`).join('')}</div>` : ''}
       ${r.needs_notes ? `<p class="desc">${esc(r.needs_notes)}</p>` : ''}
@@ -488,7 +498,7 @@ function memberList() {
   if (!list.length) return empty('No members found.');
   return list.map((a) => {
     const susp = a.suspended_until && new Date(a.suspended_until) > new Date();
-    return `<div class="row-card"><div class="info"><b>${esc(a.full_name || a.username || 'Unnamed')}</b> ${a.is_receiver ? '<span class="badge">receiver</span>' : ''} ${susp ? '<span class="badge b-removed">suspended</span>' : ''}
+    return `<div class="row-card"><div class="info"><b>${esc(a.full_name || a.username || 'Unnamed')}</b> ${trustBadge(a.trust)} ${a.is_receiver ? '<span class="badge">receiver</span>' : ''} ${susp ? '<span class="badge b-removed">suspended</span>' : ''}
       <div class="meta">${a.phone ? waLink(a.phone) + ' · ' : ''}${esc(a.email || '')}<br>${esc(a.location || '')} · joined ${fmt(a.created_at)} · ${a.items_posted} item${a.items_posted === 1 ? '' : 's'} posted${susp ? `<br><b>Suspended until ${fmt(a.suspended_until)}</b>` : ''}</div></div>
       <div>${susp ? `<button class="btn btn-soft" data-act="mem-lift" data-user="${a.user_id}">Lift suspension</button>` : `<button class="btn btn-no" data-act="mem-suspend" data-user="${a.user_id}" data-name="${esc(a.full_name)}">Suspend</button>`}</div></div>`;
   }).join('');

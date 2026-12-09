@@ -370,6 +370,7 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
   <span class="icon" style="width:17px;height:17px;"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 21s-7-4.5-9.5-9C.6 8.2 2 4.5 5.5 4c2-.3 3.7.7 4.5 2.2C10.8 4.7 12.5 3.7 14.5 4c3.5.5 4.9 4.2 3 8-2.5 4.5-9.5 9-9.5 9z"/></svg></span>
 </footer>
 
+<script src="share-care-trust.js"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s);"></script>
 <script>
   const SUPABASE_URL = "https://xbxagukdvgyaoqvbqoic.supabase.co";
@@ -426,6 +427,7 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
     ]);
     accountRow = account;
     receiverRow = receiver;
+    try { const { data: tr } = await sb.rpc('get_my_trust'); window._myTrust = tr || 'none'; } catch (e) { window._myTrust = null; }
 
     if (receiver){
       const { data: members } = await sb.from('share_care_receiver_members')
@@ -453,11 +455,14 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
     document.getElementById('pubUsername').textContent = receiverRow.username || (accountRow && accountRow.username) || '';
 
     const badgeRow = document.getElementById('pubBadgeRow');
-    if (receiverRow.verified){
+    const myTrust = window._myTrust || (receiverRow.verified ? 'faf' : 'none');
+    if (myTrust === 'faf'){
       const isFamily = receiverRow.household_type === 'family';
       badgeRow.innerHTML = `<span class="profile-badge verified"><span class="icon"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16"/><rect x="6" y="4" width="13" height="4.5"/><rect x="6" y="10.5" width="10" height="4.5"/></svg></span>${currentLang === 'ar' ? ('مُوثّق — ' + (isFamily ? 'عائلة' : 'فرد')) : ('FAF Verified — ' + (isFamily ? 'Family' : 'Friend'))}</span>`;
     } else {
-      badgeRow.innerHTML = `<span class="profile-badge unverified">${currentLang === 'ar' ? 'غير مُوثّق' : 'Not verified'}</span>`;
+      badgeRow.innerHTML = (myTrust === 'id' && window.ScTrust)
+        ? window.ScTrust.html('id', currentLang, { size: 'lg' })
+        : `<span class="profile-badge unverified">${currentLang === 'ar' ? 'عضو في المجتمع' : 'Community member'}</span>`;
     }
 
     document.getElementById('pubHousehold').textContent = receiverRow.household_type === 'family'

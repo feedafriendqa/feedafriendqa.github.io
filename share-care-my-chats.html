@@ -351,6 +351,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   <span class="icon" style="width:17px;height:17px;"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 21s-7-4.5-9.5-9C.6 8.2 2 4.5 5.5 4c2-.3 3.7.7 4.5 2.2C10.8 4.7 12.5 3.7 14.5 4c3.5.5 4.9 4.2 3 8-2.5 4.5-9.5 9-9.5 9z"/></svg></span>
 </footer>
 
+<script src="share-care-trust.js"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s);"></script>
 <script>
   const SUPABASE_URL = "https://xbxagukdvgyaoqvbqoic.supabase.co";
@@ -440,7 +441,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
         <div class="convo-thumb">${photoInner}</div>
         <div class="convo-info">
           <span class="convo-role ${roleClass}">${roleLabel}</span>
-          <div class="convo-title">${c.item_title} · ${c.counterpart_username}${unreadN ? `<span class="unread-pill">${unreadN}</span>` : ''}</div>
+          <div class="convo-title">${c.item_title} · ${c.counterpart_username}${window.ScTrust ? ' ' + window.ScTrust.html(c.counterpart_trust, currentLang) : ''}${unreadN ? `<span class="unread-pill">${unreadN}</span>` : ''}</div>
           <div class="convo-preview">${preview}</div>
         </div>
         <span class="convo-status-pill ${c.item_status === 'given' ? 'given' : 'matched'}">${statusLabel}</span>
@@ -461,6 +462,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     const conversationKey = activeInterestId || activeRequestId;
 
     document.getElementById('chatHeaderTitle').textContent = convo.item_title + ' · ' + convo.counterpart_username;
+    if (window.ScTrust && convo.counterpart_trust) document.getElementById('chatHeaderTitle').insertAdjacentHTML('beforeend', ' ' + window.ScTrust.html(convo.counterpart_trust, currentLang));
     const roleEl = document.getElementById('chatHeaderRole');
     roleEl.textContent = convo.is_poster ? (currentLang === 'ar' ? 'أنت تُعطي' : "You're giving") : (currentLang === 'ar' ? 'أنت تطلب' : "You requested");
     roleEl.className = 'convo-role ' + (convo.is_poster ? 'giving' : 'requesting');

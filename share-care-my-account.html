@@ -277,7 +277,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
 
     <div class="badge-legend">
       <div class="icon-wrap"><span class="icon"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16"/><rect x="6" y="4" width="13" height="4.5"/><rect x="6" y="10.5" width="10" height="4.5"/></svg></span></div>
-      <p><b data-en="What the verified badge means:" data-ar="ماذا تعني شارة التوثيق:">What the verified badge means:</b> <span data-en="This is a verified beneficiary confirmed through Feed a Friend's programs — an approved case, not just a self-reported claim. No badge just means they're a regular Share &amp; Care member." data-ar="هذا مستفيد مُوثّق تم التحقق منه عبر برامج فيد أ فريند — حالة مُعتمدة وليست مجرد ادّعاء ذاتي. عدم وجود شارة يعني فقط أنه عضو عادي في شارك و اهتم.">This is a verified beneficiary confirmed through Feed a Friend's programs — an approved case, not just a self-reported claim. No badge just means they're a regular Share &amp; Care member.</span></p>
+      <p><b data-en="What the badges mean:" data-ar="ماذا تعني الشارات:">What the badges mean:</b><br><span style="display:inline-block;width:15px;height:15px;vertical-align:-3px;"><svg width="15" height="15" viewBox="0 0 80 84" aria-hidden="true"><path d="M40 4 L70 15 V40 C70 59 56 72 40 79 C24 72 10 59 10 40 V15 Z" fill="#08752F"/><path d="M40 57 C27 48 23 41 23 35 C23 29.5 27.5 26 32 26 C35.5 26 38.5 28 40 31 C41.5 28 44.5 26 48 26 C52.5 26 57 29.5 57 35 C57 41 53 48 40 57 Z" fill="#FFFFFF"/></svg></span> <b data-en="FAF Verified" data-ar="موثّق من فيد أ فريند">FAF Verified</b> — <span data-en="Checked and approved by Feed a Friend through one of our programmes." data-ar="تم التحقق منه والموافقة عليه من فيد أ فريند عبر أحد برامجنا.">Checked and approved by Feed a Friend through one of our programmes.</span><br><span style="display:inline-block;width:15px;height:15px;vertical-align:-3px;"><svg width="15" height="15" viewBox="0 0 80 84" aria-hidden="true"><rect x="6" y="16" width="68" height="48" rx="9" fill="#1D6FB8"/><circle cx="26" cy="35" r="6" fill="#FFFFFF"/><path d="M15 55 C15 47.5 20 44.5 26 44.5 C32 44.5 37 47.5 37 55 Z" fill="#FFFFFF"/><rect x="44" y="30" width="22" height="4" rx="2" fill="#FFFFFF"/><rect x="44" y="39" width="16" height="4" rx="2" fill="#FFFFFF"/><circle cx="62" cy="58" r="14" fill="#FFFFFF"/><circle cx="62" cy="58" r="11" fill="#1D6FB8"/><path d="M56.5 58.5 L60.5 62.5 L68 54.5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span> <b data-en="ID Verified" data-ar="هوية موثّقة">ID Verified</b> — <span data-en="Their ID has been checked, but we haven't assessed their circumstances." data-ar="تم التحقق من هويته، لكننا لم نقيّم ظروفه.">Their ID has been checked, but we haven't assessed their circumstances.</span><br><span data-en="No badge just means a regular Share &amp; Care member." data-ar="عدم وجود شارة يعني فقط أنه عضو عادي في شارك و اهتم.">No badge just means a regular Share &amp; Care member.</span></p>
     </div>
   </div>
 
@@ -322,6 +322,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
   <span class="icon" style="width:17px;height:17px;"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 21s-7-4.5-9.5-9C.6 8.2 2 4.5 5.5 4c2-.3 3.7.7 4.5 2.2C10.8 4.7 12.5 3.7 14.5 4c3.5.5 4.9 4.2 3 8-2.5 4.5-9.5 9-9.5 9z"/></svg></span>
 </footer>
 
+<script src="share-care-trust.js"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s);"></script>
 <script>
   const SUPABASE_URL = "https://xbxagukdvgyaoqvbqoic.supabase.co";
@@ -467,6 +468,11 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
     return currentLang === 'ar' ? 'عضو في شارك و اهتم' : 'Share & Care member';
   }
 
+  function trustBadge(m, size){
+    const t = m.trust || (m.verified ? 'faf' : 'none');
+    return window.ScTrust ? window.ScTrust.html(t, currentLang, { size }) : '';
+  }
+
   function badgeLabel(m){
     if (!m.verified) return null;
     return currentLang === 'ar' ? 'موثّق FAF' : 'FAF Verified';
@@ -475,10 +481,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
   function renderMatchRow(m){
     const row = document.createElement('div');
     row.className = 'match-row';
-    const badgeLbl = badgeLabel(m);
-    const badgeHtml = badgeLbl
-      ? `<span class="match-badge verified"><span class="icon">${VERIFIED_ICON}</span>${badgeLbl}</span>`
-      : `<span class="match-badge" style="background:var(--panel);color:var(--muted);">${currentLang === 'ar' ? 'غير مُوثّق' : 'Not verified'}</span>`;
+    const badgeHtml = trustBadge(m, 'sm');
     const statusTagHtml = m.status !== 'pending'
       ? `<span class="match-status-tag ${m.status}">${m.status === 'matched' ? (currentLang === 'ar' ? 'تم الاختيار' : 'Chosen') : (currentLang === 'ar' ? 'لم يُختر' : 'Not chosen')}</span>`
       : '';
@@ -496,16 +499,17 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
   }
 
   function openMatchModal(m){
-    const badgeLbl = badgeLabel(m);
-    const badgeSpan = badgeLbl
-      ? `<span class="modal-badge verified"><span class="icon">${VERIFIED_ICON}</span>${badgeLbl}</span>`
-      : `<span class="modal-badge unverified">${currentLang === 'ar' ? 'غير مُوثّق' : 'Not verified'}</span>`;
+    const badgeSpan = trustBadge(m, 'lg');
     const usernameSpan = m.username ? `<span class="modal-username">@${m.username}</span>` : '';
     document.getElementById('modalBadgeRow').innerHTML = badgeSpan + usernameSpan;
     document.getElementById('modalUsername').style.display = 'none';
     document.getElementById('modalSituation').textContent = situationText(m);
     document.getElementById('modalNote').style.color = 'var(--muted)';
-    document.getElementById('modalNote').textContent = m.verified
+    document.getElementById('modalNote').textContent = (m.trust === 'id')
+      ? (currentLang === 'ar'
+          ? 'تم التحقق من هويته من قبل فيد أ فريند. ستبقى الهوية الكاملة مجهولة حتى تختار هذه المطابقة.'
+          : 'Their ID has been checked by Feed a Friend. Full identity stays anonymous until you choose this match.')
+      : m.verified
       ? (currentLang === 'ar'
           ? 'مستفيد مُوثّق تم التحقق منه عبر برامج فيد أ فريند. ستبقى الهوية الكاملة مجهولة حتى تختار هذه المطابقة.'
           : "A verified beneficiary confirmed through Feed a Friend's programs. Full identity stays anonymous until you choose this match.")
@@ -565,7 +569,8 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
   function matchPriority(m){
     if (m.verified && m.badge_type === 'family') return 0;
     if (m.verified && m.badge_type === 'friend') return 1;
-    return 2;
+    if (m.trust === 'id') return 2;
+    return 3;
   }
 
   function prioritySortMatches(matches){
