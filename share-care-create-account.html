@@ -383,6 +383,11 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       </div>
 
 
+      <label style="display:flex;gap:10px;align-items:flex-start;margin:6px 0 14px;font-size:14px;line-height:1.4;cursor:pointer;">
+        <input type="checkbox" id="ageConfirm" style="margin-top:3px;width:18px;height:18px;flex:none;">
+        <span data-en="I am 14 or older" data-ar="عمري 14 سنة أو أكثر">I am 14 or older</span>
+      </label>
+
       <span class="error-text" id="formError" data-en="Please complete all fields with a unique username." data-ar="يرجى إكمال جميع الحقول باسم مستخدم فريد.">Please complete all fields with a unique username.</span>
 
       <button type="submit" class="submit-btn" id="submitBtn">
@@ -562,6 +567,15 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
   }
 
+  // Share & Care is for people aged 14 and over.
+  function isUnder14(dobStr) {
+    const iso = convertDob(dobStr);
+    if (!iso) return false;
+    const d = new Date(iso + 'T00:00:00');
+    const cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 14);
+    return d > cutoff;
+  }
+
   function updateHouseholdSizeDisplay() {
     const scannedCount = members.filter(m => m.qid_number).length;
     document.getElementById('hhSizeNum').textContent = scannedCount;
@@ -656,10 +670,10 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
           vStatus.textContent = currentLang === 'ar' ? 'جارٍ التحقق...' : 'Checking verification...';
           // One account per family, adults only: refuse before going any further.
           const { data: gate } = await sb.rpc('sc_qid_signup_check', { p_qid: result.qid_number });
-          member.blocked = (gate && gate !== 'ok') ? gate : null;
+          member.blocked = isUnder14(result.dob) ? 'minor' : ((gate && gate !== 'ok') ? gate : null);
           if (member.blocked) {
             const msgs = {
-              minor: ['Share & Care accounts are for adults. Please ask a parent to register with their QID instead.', 'حسابات «شارك و اهتم» للبالغين. يرجى أن يسجّل أحد الوالدين ببطاقته الشخصية بدلاً من ذلك.'],
+              minor: ['Share & Care is for people aged 14 and over. Please ask a parent to register with their QID instead.', 'خدمة «شارك و اهتم» لمن هم بعمر 14 سنة فأكثر. يرجى أن يسجّل أحد الوالدين ببطاقته الشخصية بدلاً من ذلك.'],
               family_taken: ['Someone in your family already has a Share & Care account (one account per family). Please log in with that account, or WhatsApp us on 3086 7777.', 'لدى أسرتك حساب «شارك و اهتم» بالفعل (حساب واحد لكل أسرة). يرجى تسجيل الدخول بذلك الحساب أو مراسلتنا على واتساب 3086 7777.'],
               taken: ['This QID is already linked to another account. Please log in, or WhatsApp us on 3086 7777.', 'هذه البطاقة مرتبطة بحساب آخر. يرجى تسجيل الدخول أو مراسلتنا على واتساب 3086 7777.']
             };
@@ -881,6 +895,11 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     // Give-only: name is typed. Receiving: name comes from the QID scan instead.
     const effectiveFullName = wantsReceiver ? (primaryMember.full_name || fullNameTyped) : fullNameTyped;
 
+    if (!document.getElementById('ageConfirm').checked) {
+      errorEl.textContent = currentLang === 'ar' ? 'يجب أن يكون عمرك 14 سنة أو أكثر. يرجى تأكيد ذلك.' : 'Share & Care is for people aged 14 and over. Please tick the box to confirm.';
+      errorEl.style.display = 'block';
+      return;
+    }
     if (!effectiveFullName && wantsReceiver) {
       errorEl.textContent = currentLang === 'ar'
         ? 'يرجى مسح بطاقتك الشخصية أولاً — نقرأ اسمك منها.'
