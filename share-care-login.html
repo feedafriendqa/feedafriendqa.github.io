@@ -159,8 +159,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
     <div class="auth-panel show" id="loginPanel">
       <div class="field-group">
-        <label class="field-label" data-en="Phone number" data-ar="رقم الهاتف">Phone number</label>
-        <input class="text-input" type="tel" id="loginPhone" placeholder="+974 5X XX XX XX" required>
+        <label class="field-label" data-en="Phone number or email" data-ar="رقم الهاتف أو البريد الإلكتروني">Phone number or email</label>
+        <input class="text-input" type="text" id="loginPhone" inputmode="email" autocomplete="username" autocapitalize="off" placeholder="+974 5X XX XX XX  /  name@email.com" required>
       </div>
       <div class="field-group" style="margin-bottom:0;">
         <label class="field-label" data-en="Password" data-ar="كلمة المرور">Password</label>
@@ -256,6 +256,10 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     const { data: account } = await sb.from('share_care_accounts').select('id').eq('user_id', session.user.id).maybeSingle();
     if (account) {
       window.location.href = redirectTo;
+    } else if (!/@sharecare\.local$/i.test(session.user.email || '')) {
+      // Already signed in with a normal (email) Feed a Friend login, e.g. a volunteer —
+      // let them add a Share & Care profile to it instead of making a second account.
+      window.location.href = 'share-care-create-account.html?redirect=' + encodeURIComponent(redirectTo);
     } else {
       await sb.auth.signOut();
     }
@@ -268,20 +272,23 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     errEl.style.display = 'none';
     const btn = document.getElementById('loginBtn');
     btn.disabled = true;
-    const authEmail = phoneToAuthEmail(phone);
-    let { error } = await sb.auth.signInWithPassword({ email: authEmail, password });
+    const isEmail = phone.includes('@');
+    const authEmail = isEmail ? phone.toLowerCase() : phoneToAuthEmail(phone);
+    let { data: signInData, error } = await sb.auth.signInWithPassword({ email: authEmail, password });
     const digits = phoneDigits(phone);
-    if (error && digits.length === 8) {
+    if (error && !isEmail && digits.length === 8) {
       // Older accounts were created with the 974 country code in the login.
-      ({ error } = await sb.auth.signInWithPassword({ email: `p974${digits}@sharecare.local`, password }));
+      ({ data: signInData, error } = await sb.auth.signInWithPassword({ email: `p974${digits}@sharecare.local`, password }));
     }
     btn.disabled = false;
     if (error) {
-      errEl.textContent = currentLang === 'ar' ? 'رقم الهاتف أو كلمة المرور غير صحيحة.' : 'Incorrect phone number or password.';
+      errEl.textContent = currentLang === 'ar' ? 'رقم الهاتف/البريد أو كلمة المرور غير صحيحة.' : 'Incorrect phone number, email or password.';
       errEl.style.display = 'block';
       return;
     }
-    window.location.href = redirectTo;
+    // Signed in. A volunteer/staff login may not have a Share & Care profile yet.
+    const { data: acct } = await sb.from('share_care_accounts').select('id').eq('user_id', signInData.user.id).maybeSingle();
+    window.location.href = acct ? redirectTo : 'share-care-create-account.html?redirect=' + encodeURIComponent(redirectTo);
   });
 
   document.getElementById('goToCreateAccount').setAttribute('href', 'share-care-create-account.html?redirect=' + encodeURIComponent(redirectTo));

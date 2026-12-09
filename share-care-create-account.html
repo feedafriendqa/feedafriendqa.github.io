@@ -448,10 +448,39 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     const { data: account } = await sb.from('share_care_accounts').select('id').eq('user_id', session.user.id).maybeSingle();
     if (account) {
       window.location.href = redirectTo;
+    } else if (!/@sharecare\.local$/i.test(session.user.email || '')) {
+      enterLinkMode(session);
     } else {
       await sb.auth.signOut();
     }
   })();
+
+  // ===== Link mode: someone already signed in with a normal Feed a Friend (email) login,
+  // e.g. a volunteer, adds a Share & Care profile to that login — no second password. =====
+  let linkMode = false, linkSession = null;
+  function enterLinkMode(session) {
+    linkMode = true; linkSession = session;
+    ['password','email'].forEach(id => {
+      const el = document.getElementById(id);
+      el.required = false; el.removeAttribute('minlength');
+      el.closest('.field-group').style.display = 'none';
+    });
+    document.getElementById('intentGrid').closest('.field-group').style.display = 'none';
+    const meta = session.user.user_metadata || {};
+    const nm = document.getElementById('fullName');
+    if (!nm.value) nm.value = meta.full_name || meta.name || '';
+    const h1 = document.querySelector('h1');
+    if (h1) { h1.setAttribute('data-en', 'Finish setting up'); h1.setAttribute('data-ar', 'أكمل إعداد حسابك'); h1.textContent = currentLang === 'ar' ? 'أكمل إعداد حسابك' : 'Finish setting up'; }
+    const sb2 = document.getElementById('submitBtn');
+    const lbl = sb2.querySelector('[data-en]') || sb2;
+    lbl.setAttribute('data-en', 'Continue'); lbl.setAttribute('data-ar', 'متابعة'); lbl.textContent = currentLang === 'ar' ? 'متابعة' : 'Continue';
+    const note = document.createElement('div');
+    note.className = 'privacy-note'; note.style.marginBottom = '14px';
+    note.innerHTML = '<p><b data-en="You\'re signed in already." data-ar="لقد سجّلت الدخول بالفعل."></b> <span data-en="Add a few details to start sharing — you\'ll keep using your current login." data-ar="أضف بعض التفاصيل لتبدأ بالمشاركة — ستستمر في استخدام حسابك الحالي."></span> <a href="#" id="linkSignOut" data-en="Not you? Sign out" data-ar="لست أنت؟ تسجيل الخروج"></a></p>';
+    note.querySelectorAll('[data-en]').forEach(el => el.textContent = currentLang === 'ar' ? el.getAttribute('data-ar') : el.getAttribute('data-en'));
+    document.getElementById('formWrap').prepend(note);
+    document.getElementById('linkSignOut').addEventListener('click', async (ev) => { ev.preventDefault(); await sb.auth.signOut(); window.location.reload(); });
+  }
 
   function setLang(lang){
     currentLang = lang;
@@ -807,6 +836,32 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     const errorEl = document.getElementById('formError');
     const wantsReceiver = (selectedIntent === 'receive' || selectedIntent === 'both');
 
+    if (linkMode) {
+      if (!fullNameTyped || !username || !usernameAvailable || !phone || !location) {
+        errorEl.textContent = currentLang === 'ar' ? 'يرجى إكمال جميع الحقول باسم مستخدم متاح.' : 'Please complete all fields with an available username.';
+        errorEl.style.display = 'block';
+        return;
+      }
+      errorEl.style.display = 'none';
+      const lbtn = document.getElementById('submitBtn'); lbtn.disabled = true;
+      const { error: linkErr } = await sb.from('share_care_accounts').insert({
+        user_id: linkSession.user.id, full_name: fullNameTyped, username, phone,
+        email: linkSession.user.email, location,
+        lat: pinnedCoords ? pinnedCoords.lat : null, lng: pinnedCoords ? pinnedCoords.lng : null,
+        preferred_language: currentLang === 'ar' ? 'ar' : 'en'
+      });
+      if (linkErr) {
+        lbtn.disabled = false;
+        errorEl.textContent = /23505|username|duplicate/i.test(linkErr.message || '')
+          ? (currentLang === 'ar' ? 'اسم المستخدم هذا مُستخدم بالفعل — جرّب اسماً آخر.' : 'That username is already taken — please try another.')
+          : ((currentLang === 'ar' ? 'حدث خطأ: ' : 'Something went wrong: ') + linkErr.message);
+        errorEl.style.display = 'block';
+        return;
+      }
+      showConfirmScreen();
+      return;
+    }
+
     // Give-only: name is typed. Receiving: name comes from the QID scan instead.
     const effectiveFullName = wantsReceiver ? (primaryMember.full_name || fullNameTyped) : fullNameTyped;
 
@@ -917,6 +972,10 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       }
     }
 
+    showConfirmScreen();
+  });
+
+  function showConfirmScreen() {
     document.getElementById('formWrap').classList.add('hide');
     const confirmMsg = document.getElementById('confirmMessage');
     if (selectedIntent === 'give') {
@@ -958,7 +1017,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     }
 
     document.getElementById('confirmScreen').classList.add('show');
-  });
+  }
   }
 
   if (window.supabase) { initApp(); }
