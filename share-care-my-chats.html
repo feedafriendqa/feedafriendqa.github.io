@@ -231,6 +231,13 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
 .addr-msg{font-size:11.5px;color:#B3382A;margin-top:6px;min-height:14px;}
 .msg-bubble{white-space:pre-line;}
 .msg-bubble a{color:inherit;text-decoration:underline;word-break:break-all;}
+
+.addr-sec{font-size:11.5px;font-weight:800;margin:12px 0 6px;color:var(--green-dark);}
+.addr-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.addr-chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700;font-family:inherit;}
+.addr-chip.on{background:var(--green);border-color:var(--green);color:#fff;}
+.addr-form input[type=text]{margin-top:6px;}
+.addr-preview{white-space:pre-line;background:#F3F6F3;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5;margin-top:10px;}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Figtree:wght@400;500;600;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shareandcare/theme.css">
@@ -375,16 +382,25 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       <label id="addrPhoneRow" style="display:none;margin:0 0 10px;gap:8px;align-items:center;font-weight:800;font-size:13px;"><input type="checkbox" id="addrPhone"> <span id="addrPhoneLbl">Also share my phone number</span></label>
       <div id="addrList"></div>
       <div class="addr-form">
-        <label id="addrLabelLbl">Name this place</label>
-        <input type="text" id="addrLabel" maxlength="40" placeholder="Home">
-        <label id="addrTextLbl">Address or directions</label>
-        <textarea id="addrText" maxlength="400"></textarea>
-        <label id="addrLinkLbl">Map link (optional)</label>
-        <input type="text" id="addrLink" maxlength="500" placeholder="https://maps.app.goo.gl/...">
+        <div class="addr-sec" id="addrIntroLbl">1. Choose a message</div>
+        <div class="addr-chips" id="addrIntroChips"></div>
+        <div class="addr-sec" id="addrTypeLbl">2. What kind of place?</div>
+        <div class="addr-chips" id="addrTypeChips"></div>
+        <div class="addr-sec" id="addrDetailLbl">3. Details (all optional)</div>
+        <input type="text" id="addrArea" maxlength="80">
+        <input type="text" id="addrBuilding" maxlength="80">
+        <input type="text" id="addrFloor" maxlength="80">
+        <input type="text" id="addrNear" maxlength="120">
+        <div class="addr-sec" id="addrMapLbl">4. Map location (best)</div>
         <div class="addr-row">
           <button type="button" class="addr-loc" id="addrLocBtn">📍 Use my current location</button>
+        </div>
+        <input type="text" id="addrLink" maxlength="500" placeholder="https://maps.app.goo.gl/..." style="margin-top:8px;">
+        <div class="addr-row">
           <label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:700;"><input type="checkbox" id="addrSave" checked> <span id="addrSaveLbl">Save for next time</span></label>
         </div>
+        <input type="text" id="addrLabel" maxlength="40" style="margin-top:8px;">
+        <div class="addr-preview" id="addrPreview"></div>
         <div class="addr-msg" id="addrMsg"></div>
         <div class="addr-row"><button type="button" class="addr-send" id="addrSendNew" style="padding:10px 18px;border:none;border-radius:999px;font-weight:800;">Send</button></div>
       </div>
@@ -486,7 +502,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       const statusLabel = c.item_status === 'given'
         ? (currentLang === 'ar' ? 'مكتمل' : 'Completed')
         : (currentLang === 'ar' ? 'تم التوفيق' : 'Matched');
-      const preview = c.last_message || (currentLang === 'ar' ? 'ابدأ المحادثة' : 'Start the conversation');
+      const preview = previewText(c.last_message) || (currentLang === 'ar' ? 'ابدأ المحادثة' : 'Start the conversation');
       const photoInner = c.item_photo
         ? `<img src="${c.item_photo.split(',')[0].trim()}" alt="">`
         : `<span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/></svg></span>`;
@@ -709,47 +725,90 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   // ===== Share a location =====
   const MAP_URL_RE = /^https:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl\/|goo\.gl\/maps\/|waze\.com\/|maps\.apple\.com)[^\s<>"']*$/i;
   function linkMaps(escaped){
-    // Only well-known map links become tappable; everything else stays plain text.
+    // Only well-known map links become tappable (shown as a simple "Open in Maps"); everything else stays plain text.
     return escaped.replace(/https:\/\/[^\s<]+/g, (u) => {
       const raw = u.replace(/&amp;/g, '&');
-      return MAP_URL_RE.test(raw) ? `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.length > 38 ? u.slice(0, 36) + '…' : u}</a>` : u;
+      return MAP_URL_RE.test(raw)
+        ? `<a href="${u}" target="_blank" rel="noopener noreferrer">🗺 ${currentLang === 'ar' ? 'افتح في الخرائط' : 'Open in Maps'}</a>`
+        : u;
     });
   }
-  let savedAddresses = [], pickedCoords = null;
+  function previewText(t){
+    return String(t || '').replace(/https:\/\/\S+/g, '🗺').replace(/\s*\n\s*/g, ' · ');
+  }
   const AT = (en, ar) => currentLang === 'ar' ? ar : en;
 
+  // Words in both languages. The message is written in the OTHER person's language when we know it.
+  const T = {
+    en: { place:'Place', area:'Area', building:'Building / villa', floor:'Floor / door number', near:'Near', phone:'Phone', map:'Map',
+          types:{ home:'Home', apartment:'Apartment', office:'Office', meeting:'Meeting point', other:'Other place' },
+          intros:[ 'Here is my address for pickup.', 'You can collect it from here.', 'Here is the place to meet.' ] },
+    ar: { place:'المكان', area:'المنطقة', building:'المبنى / الفيلا', floor:'الطابق / رقم الباب', near:'بالقرب من', phone:'الهاتف', map:'الخريطة',
+          types:{ home:'المنزل', apartment:'شقة', office:'مكتب', meeting:'نقطة لقاء', other:'مكان آخر' },
+          intros:[ 'هذا عنواني للاستلام.', 'يمكنك الاستلام من هنا.', 'هذا مكان اللقاء.' ] }
+  };
+  let sel = { intro: 0, type: 'home' }, savedAddresses = [], pickedCoords = null, myPhone = null;
+  const otherLang = () => (activeConvo && activeConvo.counterpart_language === 'ar') ? 'ar' : 'en';
+
+  function readDetails(){
+    return { t: sel.type, area: document.getElementById('addrArea').value.trim(), b: document.getElementById('addrBuilding').value.trim(),
+             f: document.getElementById('addrFloor').value.trim(), n: document.getElementById('addrNear').value.trim() };
+  }
+  function composeMessage(intro, d, url, lang){
+    const L = T[lang];
+    const wantPhone = myPhone && document.getElementById('addrPhone').checked;
+    return ['📍 ' + L.intros[intro], L.place + ': ' + L.types[d.t],
+      d.area && (L.area + ': ' + d.area), d.b && (L.building + ': ' + d.b), d.f && (L.floor + ': ' + d.f), d.n && (L.near + ': ' + d.n),
+      url, wantPhone ? '📞 ' + L.phone + ': ' + prettyPhone(myPhone) : ''].filter(Boolean).join('\n');
+  }
+  function prettyPhone(raw){
+    const d = dialDigits(raw);
+    return /^974\d{8}$/.test(d) ? `+974 ${d.slice(3, 7)} ${d.slice(7)}` : (d ? '+' + d : '');
+  }
+  function parseSaved(a){
+    try { const o = JSON.parse(a.address); if (o && o.t) return o; } catch (_e) {}
+    return { t: 'other', area: a.address || '', b: '', f: '', n: '' };
+  }
+
+  function renderChips(){
+    const L = T[currentLang === 'ar' ? 'ar' : 'en'];
+    document.getElementById('addrIntroChips').innerHTML = L.intros.map((t, i) => `<button type="button" class="addr-chip${sel.intro === i ? ' on' : ''}" data-intro="${i}">${escapeHtml(t)}</button>`).join('');
+    document.getElementById('addrTypeChips').innerHTML = Object.keys(L.types).map(k => `<button type="button" class="addr-chip${sel.type === k ? ' on' : ''}" data-type="${k}">${escapeHtml(L.types[k])}</button>`).join('');
+    updatePreview();
+  }
+  function updatePreview(){
+    const url = document.getElementById('addrLink').value.trim();
+    document.getElementById('addrPreview').textContent = composeMessage(sel.intro, readDetails(), url, otherLang()).replace(/https:\/\/\S+/g, '🗺 (map)');
+  }
   function applyAddrLang(){
     document.getElementById('addrTitle').textContent = AT('Share a location', 'مشاركة موقع');
     document.getElementById('addrSafe').textContent = AT('Only share your address with someone you have been matched with and feel comfortable with. A public meeting spot is always an option.', 'شارك عنوانك فقط مع شخص تم التوفيق بينكما وتشعر بالراحة معه. ويمكنك دائماً اختيار مكان عام للتسليم.');
-    document.getElementById('addrLabelLbl').textContent = AT('Name this place', 'اسم المكان');
-    document.getElementById('addrLabel').placeholder = AT('Home', 'المنزل');
-    document.getElementById('addrTextLbl').textContent = AT('Address or directions', 'العنوان أو الوصف');
-    document.getElementById('addrLinkLbl').textContent = AT('Map link (optional)', 'رابط الخريطة (اختياري)');
+    document.getElementById('addrIntroLbl').textContent = AT('1. Choose a message', '١. اختر رسالة');
+    document.getElementById('addrTypeLbl').textContent = AT('2. What kind of place?', '٢. أي نوع من الأماكن؟');
+    document.getElementById('addrDetailLbl').textContent = AT('3. Details (all optional)', '٣. التفاصيل (اختيارية)');
+    document.getElementById('addrMapLbl').textContent = AT('4. Map location (best)', '٤. الموقع على الخريطة (الأفضل)');
+    document.getElementById('addrArea').placeholder = AT('Area (e.g. Al Waab)', 'المنطقة (مثال: الوعب)');
+    document.getElementById('addrBuilding').placeholder = AT('Building or villa number', 'رقم المبنى أو الفيلا');
+    document.getElementById('addrFloor').placeholder = AT('Floor and door number', 'الطابق ورقم الباب');
+    document.getElementById('addrNear').placeholder = AT('Near… (a shop, mosque, gate)', 'بالقرب من… (محل، مسجد، بوابة)');
+    document.getElementById('addrLabel').placeholder = AT('Save as… (e.g. Home)', 'احفظ باسم… (مثال: المنزل)');
     document.getElementById('addrLocBtn').textContent = AT('📍 Use my current location', '📍 استخدم موقعي الحالي');
     document.getElementById('addrSaveLbl').textContent = AT('Save for next time', 'احفظه للمرة القادمة');
     document.getElementById('addrSendNew').textContent = AT('Send', 'إرسال');
+    renderChips();
   }
 
   async function loadAddresses(){
     const { data } = await sb.from('share_care_saved_addresses').select('*').order('created_at', { ascending: false });
     savedAddresses = Array.isArray(data) ? data : [];
-    const list = document.getElementById('addrList');
-    list.innerHTML = savedAddresses.map(a => `
-      <div class="addr-item" data-id="${escapeHtml(a.id)}">
-        <div class="addr-txt"><b>${escapeHtml(a.label)}</b><span>${escapeHtml(a.address || a.maps_url || '')}</span></div>
+    const L = T[currentLang === 'ar' ? 'ar' : 'en'];
+    document.getElementById('addrList').innerHTML = savedAddresses.map(a => {
+      const d = parseSaved(a);
+      return `<div class="addr-item" data-id="${escapeHtml(a.id)}">
+        <div class="addr-txt"><b>${escapeHtml(a.label)}</b><span>${escapeHtml([L.types[d.t], d.area].filter(Boolean).join(' · '))}</span></div>
         <button type="button" class="addr-send" data-act="send">${AT('Send', 'إرسال')}</button>
-        <button type="button" class="addr-del" data-act="del" aria-label="${AT('Delete', 'حذف')}">🗑</button>
-      </div>`).join('');
-  }
-
-  let myPhone = null;
-  function prettyPhone(raw){
-    const d = dialDigits(raw);
-    return /^974\d{8}$/.test(d) ? `+974 ${d.slice(3, 7)} ${d.slice(7)}` : (d ? '+' + d : '');
-  }
-  function composeLocationMessage(label, address, url){
-    const wantPhone = myPhone && document.getElementById('addrPhone').checked;
-    return ['📍 ' + label, address, url, wantPhone ? '📞 ' + prettyPhone(myPhone) : ''].filter(Boolean).join('\n');
+        <button type="button" class="addr-del" data-act="del" aria-label="${AT('Delete', 'حذف')}">🗑</button></div>`;
+    }).join('');
   }
   async function sendRaw(body){
     const conversationKey = activeInterestId || activeRequestId;
@@ -765,19 +824,27 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   document.getElementById('addrBtn').addEventListener('click', async () => {
     const panel = document.getElementById('addrPanel');
     panel.classList.toggle('open');
-    if (panel.classList.contains('open')) {
-      applyAddrLang();
-      document.getElementById('addrPhone').checked = false;
-      try {
-        const { data: me } = await sb.from('share_care_accounts').select('phone').eq('user_id', currentUserId).maybeSingle();
-        myPhone = (me && me.phone && dialDigits(me.phone)) ? me.phone : null;
-      } catch (_e) { myPhone = null; }
-      document.getElementById('addrPhoneRow').style.display = myPhone ? 'flex' : 'none';
-      if (myPhone) document.getElementById('addrPhoneLbl').textContent = AT('Also share my phone number', 'مشاركة رقم هاتفي أيضاً') + ' (' + prettyPhone(myPhone) + ')';
-      await loadAddresses();
-    }
+    if (!panel.classList.contains('open')) return;
+    document.getElementById('addrPhone').checked = false;
+    applyAddrLang();
+    try {
+      const { data: me } = await sb.from('share_care_accounts').select('phone').eq('user_id', currentUserId).maybeSingle();
+      myPhone = (me && me.phone && dialDigits(me.phone)) ? me.phone : null;
+    } catch (_e) { myPhone = null; }
+    document.getElementById('addrPhoneRow').style.display = myPhone ? 'flex' : 'none';
+    if (myPhone) document.getElementById('addrPhoneLbl').textContent = AT('Also share my phone number', 'مشاركة رقم هاتفي أيضاً') + ' (' + prettyPhone(myPhone) + ')';
+    await loadAddresses();
+    updatePreview();
   });
   document.getElementById('addrClose').addEventListener('click', () => document.getElementById('addrPanel').classList.remove('open'));
+  document.getElementById('addrPanel').addEventListener('click', (e) => {
+    const c = e.target.closest('.addr-chip'); if (!c) return;
+    if (c.hasAttribute('data-intro')) sel.intro = Number(c.getAttribute('data-intro'));
+    if (c.hasAttribute('data-type')) sel.type = c.getAttribute('data-type');
+    renderChips();
+  });
+  ['addrArea','addrBuilding','addrFloor','addrNear','addrLink'].forEach(id => document.getElementById(id).addEventListener('input', updatePreview));
+  document.getElementById('addrPhone').addEventListener('change', updatePreview);
 
   document.getElementById('addrList').addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-act]'); if (!btn) return;
@@ -789,7 +856,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       return;
     }
     btn.disabled = true;
-    const ok = await sendRaw(composeLocationMessage(a.label, a.address, a.maps_url));
+    const ok = await sendRaw(composeMessage(sel.intro, parseSaved(a), a.maps_url, otherLang()));
     btn.disabled = false;
     if (ok) document.getElementById('addrPanel').classList.remove('open');
   });
@@ -801,24 +868,25 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       pickedCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       document.getElementById('addrLink').value = `https://www.google.com/maps?q=${pickedCoords.lat.toFixed(6)},${pickedCoords.lng.toFixed(6)}`;
       msg.style.color = '#065A24'; msg.textContent = AT('Pinned your current location.', 'تم تحديد موقعك الحالي.');
-    }, () => { msg.textContent = AT('Could not get your location. You can type the address instead.', 'تعذّر تحديد موقعك. يمكنك كتابة العنوان بدلاً من ذلك.'); }, { enableHighAccuracy: true, timeout: 10000 });
+      updatePreview();
+    }, () => { msg.textContent = AT('Could not get your location. You can type the details instead.', 'تعذّر تحديد موقعك. يمكنك كتابة التفاصيل بدلاً من ذلك.'); }, { enableHighAccuracy: true, timeout: 10000 });
   });
 
   document.getElementById('addrSendNew').addEventListener('click', async () => {
     const msg = document.getElementById('addrMsg'); msg.style.color = '#B3382A'; msg.textContent = '';
-    const label = document.getElementById('addrLabel').value.trim() || AT('My address', 'عنواني');
-    const address = document.getElementById('addrText').value.trim();
+    const d = readDetails();
     const url = document.getElementById('addrLink').value.trim();
-    if (!address && !url) { msg.textContent = AT('Add an address, or a map link.', 'أضف عنواناً أو رابط خريطة.'); return; }
+    if (!d.area && !d.b && !d.f && !d.n && !url) { msg.textContent = AT('Add some details, or a map location.', 'أضف بعض التفاصيل أو موقعاً على الخريطة.'); return; }
     if (url && !MAP_URL_RE.test(url)) { msg.textContent = AT('Please paste a Google Maps, Apple Maps or Waze link.', 'يرجى لصق رابط من خرائط جوجل أو آبل أو Waze.'); return; }
     const btn = document.getElementById('addrSendNew'); btn.disabled = true;
-    const ok = await sendRaw(composeLocationMessage(label, address, url));
+    const ok = await sendRaw(composeMessage(sel.intro, d, url, otherLang()));
     if (ok && document.getElementById('addrSave').checked) {
-      await sb.from('share_care_saved_addresses').insert({ user_id: currentUserId, label, address: address || null, maps_url: url || null, lat: pickedCoords ? pickedCoords.lat : null, lng: pickedCoords ? pickedCoords.lng : null });
+      const label = document.getElementById('addrLabel').value.trim() || T[currentLang === 'ar' ? 'ar' : 'en'].types[d.t];
+      await sb.from('share_care_saved_addresses').insert({ user_id: currentUserId, label, address: JSON.stringify(d), maps_url: url || null, lat: pickedCoords ? pickedCoords.lat : null, lng: pickedCoords ? pickedCoords.lng : null });
     }
     btn.disabled = false;
     if (!ok) { msg.textContent = AT('Could not send. Please try again.', 'تعذّر الإرسال. حاول مرة أخرى.'); return; }
-    ['addrLabel','addrText','addrLink'].forEach(id => document.getElementById(id).value = '');
+    ['addrArea','addrBuilding','addrFloor','addrNear','addrLink','addrLabel'].forEach(id => document.getElementById(id).value = '');
     pickedCoords = null;
     document.getElementById('addrPanel').classList.remove('open');
   });
