@@ -573,7 +573,9 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     if (error) {
       btn.disabled = false;
       errEl.style.color = '#B3382A';
-      errEl.textContent = currentLang === 'ar' ? 'حدث خطأ: ' + error.message : 'Something went wrong: ' + error.message;
+      errEl.textContent = /share_care_account_required/.test(error.message || '')
+        ? (currentLang === 'ar' ? 'تحتاج إلى حساب «شارك و اهتم» أولاً. يرجى إنشاء حساب أو تسجيل الدخول بحسابك.' : 'You need a Share & Care account first. Please create one, or log in with your Share & Care account.')
+        : (currentLang === 'ar' ? 'حدث خطأ: ' + error.message : 'Something went wrong: ' + error.message);
       errEl.style.display = 'block';
       return;
     }
