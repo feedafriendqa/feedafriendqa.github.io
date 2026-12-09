@@ -194,9 +194,14 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
   // Must derive the auth email from the phone number identically to how
   // share-care-create-account.html does it, or logins won't match up.
+  function phoneDigits(phone) {
+    let d = (phone || '').replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('974') && d.length === 11) d = d.slice(3);
+    return d;
+  }
   function phoneToAuthEmail(phone) {
-    const digits = (phone || '').replace(/[^0-9]/g, '');
-    return `p${digits}@sharecare.local`;
+    return `p${phoneDigits(phone)}@sharecare.local`;
   }
 
   // Where to send the person once they're signed in — e.g. login.html?redirect=post-item.html
@@ -264,7 +269,12 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     const btn = document.getElementById('loginBtn');
     btn.disabled = true;
     const authEmail = phoneToAuthEmail(phone);
-    const { error } = await sb.auth.signInWithPassword({ email: authEmail, password });
+    let { error } = await sb.auth.signInWithPassword({ email: authEmail, password });
+    const digits = phoneDigits(phone);
+    if (error && digits.length === 8) {
+      // Older accounts were created with the 974 country code in the login.
+      ({ error } = await sb.auth.signInWithPassword({ email: `p974${digits}@sharecare.local`, password }));
+    }
     btn.disabled = false;
     if (error) {
       errEl.textContent = currentLang === 'ar' ? 'رقم الهاتف أو كلمة المرور غير صحيحة.' : 'Incorrect phone number or password.';

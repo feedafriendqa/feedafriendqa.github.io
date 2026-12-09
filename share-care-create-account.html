@@ -423,9 +423,14 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
   // to the user. IMPORTANT: this only works if "Confirm email" is turned OFF in the
   // Supabase project's Auth settings — otherwise signup gets stuck waiting on a confirmation
   // link sent to an address nobody can read.
+  function phoneDigits(phone) {
+    let d = (phone || '').replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('974') && d.length === 11) d = d.slice(3);
+    return d;
+  }
   function phoneToAuthEmail(phone) {
-    const digits = (phone || '').replace(/[^0-9]/g, '');
-    return `p${digits}@sharecare.local`;
+    return `p${phoneDigits(phone)}@sharecare.local`;
   }
   let pinnedCoords = null;
 
@@ -853,6 +858,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       submitBtn.disabled = false;
       if (signupResult.error === 'phone_already_registered') {
         errorEl.textContent = currentLang === 'ar' ? 'هذا الرقم مُسجّل بالفعل — جرّب تسجيل الدخول بدلاً من ذلك.' : 'That phone number is already registered — try logging in instead.';
+      } else if (signupResult.error === 'invalid_phone') {
+        errorEl.textContent = currentLang === 'ar' ? 'يرجى إدخال رقم هاتف صحيح.' : 'Please enter a valid phone number.';
       } else if (/username/i.test(signupResult.error) || /23505/.test(signupResult.error)) {
         errorEl.textContent = currentLang === 'ar' ? 'اسم المستخدم هذا أصبح مُستخدماً للتو — جرّب اسماً آخر.' : 'That username was just taken — please try another.';
       } else {
@@ -864,7 +871,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
     // Step 2: log in client-side to establish the session (the account was created
     // server-side, so this browser doesn't have one yet).
-    const { data: signInData, error: signInError } = await sb.auth.signInWithPassword({ email: authEmail, password });
+    const { data: signInData, error: signInError } = await sb.auth.signInWithPassword({ email: signupResult.login_email || authEmail, password });
     if (signInError) {
       submitBtn.disabled = false;
       errorEl.textContent = currentLang === 'ar' ? 'تم إنشاء الحساب، لكن تعذّر تسجيل الدخول تلقائياً. يرجى تسجيل الدخول يدوياً.' : 'Account created, but automatic login failed. Please log in manually.';
