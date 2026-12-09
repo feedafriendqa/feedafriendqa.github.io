@@ -276,6 +276,16 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
 </div>
 
 <div id="profileContent" style="display:none;">
+  <div class="profile-card" id="qidVerifyCard" style="display:none;">
+    <div style="font-weight:800;font-size:15px;color:var(--charcoal);margin-bottom:4px;" data-en="Already part of Feed a Friend?" data-ar="هل أنت بالفعل جزء من فيد أ فريند؟">Already part of Feed a Friend?</div>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 12px;" data-en="If you receive a Food Box or your child is in Little Learners, scan your QID to get your verified badge." data-ar="إذا كنت تتلقى صندوق طعام أو كان طفلك في «المتعلمون الصغار»، فامسح بطاقتك الشخصية للحصول على شارة التوثيق.">If you receive a Food Box or your child is in Little Learners, scan your QID to get your verified badge.</p>
+    <div class="scan-zone" id="qidVerifyZone">
+      <div class="scan-zone-label" id="qidVerifyLabel">Tap to scan QID (front)</div>
+      <div class="scan-zone-sub" data-en="Photo is processed instantly, not stored" data-ar="تتم معالجة الصورة فوراً، ولا يتم تخزينها">Photo is processed instantly, not stored</div>
+    </div>
+    <input type="file" id="qidVerifyFile" accept="image/*" style="display:none;">
+    <div id="qidVerifyResult" style="font-size:13px;margin-top:10px;display:none;"></div>
+  </div>
   <div class="profile-tabs">
     <div class="profile-tab active" data-tab="public" data-en="Public Profile" data-ar="الملف العام">Public Profile</div>
     <div class="profile-tab" data-tab="private" data-en="Private Details" data-ar="التفاصيل الخاصة">Private Details</div>
@@ -428,6 +438,7 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
     accountRow = account;
     receiverRow = receiver;
     try { const { data: tr } = await sb.rpc('get_my_trust'); window._myTrust = tr || 'none'; } catch (e) { window._myTrust = null; }
+    initQidVerifyCard(account);
 
     if (receiver){
       const { data: members } = await sb.from('share_care_receiver_members')
@@ -439,6 +450,61 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
 
     renderPublicPanel();
     renderPrivatePanel();
+  }
+
+
+  // ===== Already part of Feed a Friend? Scan the QID to get recognised =====
+  function initQidVerifyCard(account){
+    const card = document.getElementById('qidVerifyCard');
+    if (!card) return;
+    const done = window._myTrust === 'faf' || !account;
+    card.style.display = done ? 'none' : 'block';
+    const label = document.getElementById('qidVerifyLabel');
+    if (label && !card.dataset.ready) label.textContent = currentLang === 'ar' ? 'اضغط لمسح البطاقة (الوجه الأمامي)' : 'Tap to scan QID (front)';
+    if (card.dataset.ready) return;
+    card.dataset.ready = '1';
+    const zone = document.getElementById('qidVerifyZone');
+    const input = document.getElementById('qidVerifyFile');
+    const out = document.getElementById('qidVerifyResult');
+    const say = (msg, color) => { out.style.display = 'block'; out.style.color = color; out.textContent = msg; };
+    zone.addEventListener('click', () => input.click());
+    input.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      zone.classList.add('scanning');
+      label.textContent = currentLang === 'ar' ? 'جارٍ المسح...' : 'Scanning...';
+      out.style.display = 'none';
+      try {
+        const base64 = await fileToBase64(file);
+        const resp = await fetch(`${SUPABASE_URL}/functions/v1/scan-qid`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+          body: JSON.stringify({ images: { front: { type: file.type, data: base64 } } })
+        });
+        const result = await resp.json();
+        if (result.error || !result.qid_number) throw new Error(result.error || 'Could not read card');
+        const { data, error } = await sb.rpc('sc_verify_with_qid', { p_qid: result.qid_number });
+        zone.classList.remove('scanning');
+        if (error || !data || data.error === 'invalid_qid' || data.error === 'no_account' || data.error === 'not_signed_in') throw new Error('verify failed');
+        if (data.error === 'taken') {
+          label.textContent = currentLang === 'ar' ? 'اضغط للمحاولة مرة أخرى' : 'Tap to try again';
+          say(currentLang === 'ar' ? 'هذه البطاقة مرتبطة بحساب آخر. يرجى مراسلتنا على واتساب 3086 7777.' : 'This QID is already linked to another account. Please WhatsApp us on 3086 7777.', '#B3382A');
+          return;
+        }
+        zone.classList.add('done');
+        if (data.level === 'faf') {
+          label.textContent = currentLang === 'ar' ? 'تم التوثيق' : 'Verified';
+          say(currentLang === 'ar' ? 'تم! أنت الآن موثّق من فيد أ فريند.' : 'Done! You are now FAF Verified.', '#065A24');
+        } else {
+          label.textContent = currentLang === 'ar' ? 'تم المسح' : 'Scanned';
+          say(currentLang === 'ar' ? 'شكراً لك. لم نجد سجلاً لك لدى فيد أ فريند، لذا تم توثيق هويتك فقط.' : "Thanks. We couldn't find a Feed a Friend record for this QID, so you now have the ID Verified badge.", '#14507F');
+        }
+        setTimeout(() => location.reload(), 2200);
+      } catch (err) {
+        zone.classList.remove('scanning');
+        label.textContent = currentLang === 'ar' ? 'تعذّر القراءة — اضغط للمحاولة مرة أخرى' : 'Could not read card — tap to try again';
+      }
+    });
   }
 
   function renderPublicPanel(){
