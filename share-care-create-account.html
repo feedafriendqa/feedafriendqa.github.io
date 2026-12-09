@@ -321,8 +321,9 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       </div>
 
       <div class="field-group">
-        <label class="field-label" data-en="Email (optional)" data-ar="البريد الإلكتروني (اختياري)">Email (optional)</label>
-        <input class="text-input" type="email" id="email" data-en-placeholder="For registration confirmation and alerts" data-ar-placeholder="لتأكيد التسجيل والتنبيهات" placeholder="For registration confirmation and alerts">
+        <label class="field-label" data-en="Email" data-ar="البريد الإلكتروني">Email</label>
+        <input class="text-input" type="email" id="email" required data-en-placeholder="name@example.com" data-ar-placeholder="name@example.com" placeholder="name@example.com">
+        <span class="field-hint" data-en="So you can reset your password if you forget it, and get your registration confirmation." data-ar="لتتمكن من إعادة تعيين كلمة المرور إذا نسيتها، ولاستلام تأكيد التسجيل.">So you can reset your password if you forget it, and get your registration confirmation.</span>
       </div>
 
       <div class="field-group">
@@ -888,6 +889,14 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      errorEl.textContent = currentLang === 'ar'
+        ? 'يرجى إدخال بريد إلكتروني صحيح — نحتاجه لإعادة تعيين كلمة المرور.'
+        : 'Please enter a valid email address — we need it so you can reset your password if you forget it.';
+      errorEl.style.display = 'block';
+      return;
+    }
+
     if (wantsReceiver && primaryMember.blocked) {
       errorEl.textContent = currentLang === 'ar'
         ? 'لا يمكن إكمال التسجيل كمستفيد بهذه البطاقة. يرجى مراجعة الرسالة أسفل البطاقة الممسوحة.'
@@ -919,7 +928,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
         body: JSON.stringify({
-          phone, password, full_name: effectiveFullName, username, email: email || null,
+          phone, password, full_name: effectiveFullName, username, email,
           location, lat: pinnedCoords ? pinnedCoords.lat : null, lng: pinnedCoords ? pinnedCoords.lng : null,
           preferred_language: currentLang
         })
@@ -936,6 +945,10 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       submitBtn.disabled = false;
       if (signupResult.error === 'phone_already_registered') {
         errorEl.textContent = currentLang === 'ar' ? 'هذا الرقم مُسجّل بالفعل — جرّب تسجيل الدخول بدلاً من ذلك.' : 'That phone number is already registered — try logging in instead.';
+      } else if (signupResult.error === 'email_already_registered') {
+        errorEl.textContent = currentLang === 'ar' ? 'هذا البريد الإلكتروني لديه حساب بالفعل — سجّل الدخول من صفحة الدخول بالبريد الإلكتروني وكلمة المرور.' : 'That email already has an account — please log in using your email and password on the log in page.';
+      } else if (signupResult.error === 'invalid_email' || signupResult.error === 'email_required') {
+        errorEl.textContent = currentLang === 'ar' ? 'يرجى إدخال بريد إلكتروني صحيح.' : 'Please enter a valid email address.';
       } else if (signupResult.error === 'invalid_phone') {
         errorEl.textContent = currentLang === 'ar' ? 'يرجى إدخال رقم هاتف صحيح.' : 'Please enter a valid phone number.';
       } else if (/username/i.test(signupResult.error) || /23505/.test(signupResult.error)) {
