@@ -150,7 +150,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 .chat-action-btn.whatsapp{border-color:#25D366;color:#1a9c4d;}
 .chat-action-btn.call{border-color:var(--accent);color:var(--accent-dark);}
 .chat-action-btn.complete{border-color:var(--green);color:var(--green-dark);}
-.chat-action-btn.completed{background:#E7F3EB;border-color:var(--green);color:var(--green-dark);pointer-events:none;}
+.chat-action-btn.completed{background:#E7F3EB;border-color:var(--green);color:var(--green-dark);}
 .chat-action-btn.no-show{border-color:#B3382A;color:#B3382A;}
 
 .rating-section{padding:16px 18px;border-bottom:1px solid var(--line);text-align:center;}
@@ -367,6 +367,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   let currentLang = 'en';
   let currentUserId = null;
+  let deepLinkHandled = false;
   let currentUserLanguage = 'en';
   let conversations = [];
   let unreadMap = {};
@@ -421,10 +422,12 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
 
     // Deep link: share-care-my-chats.html?item=<id> or ?request=<id> opens that chat straight away
     try {
+      if (deepLinkHandled) return;
+      deepLinkHandled = true;
       const qs = new URLSearchParams(window.location.search);
       const wantItem = qs.get('item'), wantRequest = qs.get('request');
       const target = conversations.find(c => (wantItem && c.item_id === wantItem) || (wantRequest && c.request_id === wantRequest));
-      if (target) openChat(target);
+      if (target) { openChat(target); try { history.replaceState(null, '', window.location.pathname); } catch (_x) {} }
     } catch (_e) { /* fall back to the list */ }
   }
 
@@ -500,7 +503,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
 
     if (isGiven){
       completeBtn.classList.add('completed');
-      completeLabel.textContent = currentLang === 'ar' ? 'تم الإكمال' : 'Completed';
+      completeLabel.textContent = currentLang === 'ar' ? 'تم الإكمال · تراجع' : 'Completed · Undo';
     } else {
       completeBtn.classList.remove('completed');
       completeLabel.textContent = currentLang === 'ar' ? 'وضع علامة كمكتمل' : 'Mark as Given/Received';
@@ -743,7 +746,32 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
 
   document.getElementById('markCompleteBtn').addEventListener('click', async () => {
     const btn = document.getElementById('markCompleteBtn');
-    if (btn.classList.contains('completed')) return;
+    if (btn.classList.contains('completed')) {
+      // Pressed by mistake? Let people take it back (the server allows this for 24 hours).
+      const msg = currentLang === 'ar' ? 'هل تريد التراجع؟ سيعود هذا إلى «لم يكتمل بعد».' : 'Undo "Completed"? This goes back to not yet given/received.';
+      if (!window.confirm(msg)) return;
+      let uerr;
+      if (activeRequestId) {
+        ({ error: uerr } = await sb.rpc('undo_request_given', { p_request_id: activeRequestId }));
+      } else if (activeItemId) {
+        ({ error: uerr } = await sb.rpc('undo_item_completed', { p_item_id: activeItemId }));
+      } else { return; }
+      if (uerr) {
+        window.alert(/undo_window_passed/.test(uerr.message || '')
+          ? (currentLang === 'ar' ? 'لا يمكن التراجع بعد مرور 24 ساعة. تواصل معنا عبر واتساب 3086 7777.' : 'It can only be undone within 24 hours. Please WhatsApp us on 3086 7777.')
+          : (currentLang === 'ar' ? 'تعذّر التراجع. حاول مرة أخرى.' : 'Could not undo. Please try again.'));
+        return;
+      }
+      btn.classList.remove('completed');
+      document.getElementById('markCompleteBtnLabel').textContent = currentLang === 'ar' ? 'وضع علامة كمكتمل' : 'Mark as Given/Received';
+      const cv = conversations.find(c => (activeRequestId ? c.request_id === activeRequestId : c.item_id === activeItemId));
+      if (cv) cv.item_status = 'available';
+      if (activeConvo) activeConvo.item_status = 'available';
+      document.getElementById('ratingSection').style.display = 'none';
+      document.getElementById('thanksBanner').style.display = 'none';
+      if (activeConvo && activeConvo.is_poster) document.getElementById('reportNoShowBtn').style.display = 'flex';
+      return;
+    }
     let error;
     if (activeRequestId) {
       ({ error } = await sb.rpc('mark_request_given', { p_request_id: activeRequestId }));
@@ -754,7 +782,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     }
     if (error) return;
     btn.classList.add('completed');
-    document.getElementById('markCompleteBtnLabel').textContent = currentLang === 'ar' ? 'تم الإكمال' : 'Completed';
+    document.getElementById('markCompleteBtnLabel').textContent = currentLang === 'ar' ? 'تم الإكمال · تراجع' : 'Completed · Undo';
     document.getElementById('reportNoShowBtn').style.display = 'none';
     const convo = conversations.find(c => (activeRequestId ? c.request_id === activeRequestId : c.item_id === activeItemId));
     if (convo) convo.item_status = 'given';
