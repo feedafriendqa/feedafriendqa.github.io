@@ -502,8 +502,11 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
         : (currentLang === 'ar' ? 'تم إعطاء الغرض لشخص آخر' : 'Given to someone else');
       chooseBtn.disabled = true;
     } else if (m.status === 'matched') {
-      chooseBtn.textContent = currentLang === 'ar' ? 'المُختار حالياً — تحدّث معه في المحادثات' : 'Currently chosen — chat with them in My Chats';
-      chooseBtn.disabled = true;
+      chooseBtn.textContent = currentLang === 'ar' ? 'راسله الآن' : 'Message them';
+      chooseBtn.disabled = false;
+      chooseBtn.onclick = () => { window.location.href = 'share-care-my-chats.html?item=' + encodeURIComponent(activeItem.id); };
+      document.getElementById('modalOverlay').classList.add('open');
+      return;
     } else {
       // Choosing is lightweight and reversible up until the item is actually
       // given — always available for anyone not already the current pick,
@@ -528,9 +531,10 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
         chooseBtn.textContent = currentLang === 'ar' ? 'اختر هذه المطابقة' : 'Choose This Match';
         return;
       }
-      document.getElementById('modalOverlay').classList.remove('open');
       delete matchesCache[activeItem.id];
+      m.status = 'matched';
       await loadItems();
+      openMatchModal(m); // now shows "Message them"
     };
     document.getElementById('modalOverlay').classList.add('open');
   }
@@ -677,13 +681,14 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       const item = i.item;
       if (!item) return ''; // item was deleted entirely
       const statusLabel = { pending: currentLang === 'ar' ? 'قيد الانتظار' : 'Pending',
-        matched: currentLang === 'ar' ? 'تمت المطابقة' : 'Matched',
+        matched: currentLang === 'ar' ? 'تمت المطابقة — راسله' : 'Matched — message',
         declined: currentLang === 'ar' ? 'لم يتم الاختيار' : 'Not chosen' }[i.status] || i.status;
       const firstPhoto = item.photo_url ? item.photo_url.split(',')[0].trim() : null;
       const thumbInner = firstPhoto
         ? `<img src="${firstPhoto}" alt="">`
         : `<span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/></svg></span>`;
-      return `<a class="interest-card" href="share-care-item-detail.html?id=${item.id}">
+      const interestHref = i.status === 'matched' ? `share-care-my-chats.html?item=${item.id}` : `share-care-item-detail.html?id=${item.id}`;
+      return `<a class="interest-card" href="${interestHref}">
         <div class="interest-thumb">${thumbInner}</div>
         <div class="interest-info">
           <div class="interest-title">${item.title}</div>
@@ -722,7 +727,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       if (r.status === 'open' || r.status === 'pending_review'){
         actions = `<button type="button" class="request-cancel-btn" data-cancel="${r.id}">${currentLang === 'ar' ? 'إلغاء' : 'Cancel'}</button>`;
       } else if (r.status === 'claimed' || r.status === 'given'){
-        actions = `<a href="share-care-my-chats.html" class="request-chat-btn">${currentLang === 'ar' ? 'اذهب للمحادثة' : 'Go to Chat'}</a>`;
+        actions = `<a href="share-care-my-chats.html?request=${r.id}" class="request-chat-btn">${currentLang === 'ar' ? 'اذهب للمحادثة' : 'Go to Chat'}</a>`;
       }
       return `<div class="request-card">
         <div class="request-card-info">

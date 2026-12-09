@@ -396,6 +396,14 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     document.getElementById('emptyState').style.display = 'none';
     document.getElementById('convoList').style.display = 'flex';
     renderConversationList();
+
+    // Deep link: share-care-my-chats.html?item=<id> or ?request=<id> opens that chat straight away
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const wantItem = qs.get('item'), wantRequest = qs.get('request');
+      const target = conversations.find(c => (wantItem && c.item_id === wantItem) || (wantRequest && c.request_id === wantRequest));
+      if (target) openChat(target);
+    } catch (_e) { /* fall back to the list */ }
   }
 
   function renderConversationList(){
