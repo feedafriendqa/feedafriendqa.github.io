@@ -201,6 +201,9 @@ html[dir="rtl"] .convo-card{flex-direction:row-reverse;}
 html[dir="rtl"] .chat-header{flex-direction:row-reverse;}
 html[dir="rtl"] .msg-bubble.sent{align-self:flex-start;border-bottom-right-radius:16px;border-bottom-left-radius:4px;}
 html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radius:16px;border-bottom-right-radius:4px;}
+.chat-match-note{align-self:center;text-align:center;background:#E7F3EB;color:#065A24;border-radius:14px;padding:12px 14px;margin:4px 0 10px;max-width:92%;}
+.chat-match-title{font-weight:800;font-size:14px;line-height:1.4;}
+.chat-match-tip{margin-top:4px;font-size:11.5px;font-weight:600;opacity:.85;}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Figtree:wght@400;500;600;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shareandcare/theme.css">
@@ -576,9 +579,22 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     try { sb.rpc('mark_conversation_read', { p_interest_id: activeInterestId, p_request_id: activeRequestId }).then(() => {}, () => {}); } catch (_e) {}
   }
 
+  function matchNoteHtml(){
+        const ar = currentLang === 'ar';
+        const giver = !!(activeConvo && activeConvo.is_poster);
+        const title = (activeConvo && activeConvo.item_title) || '';
+        const other = (activeConvo && activeConvo.counterpart_username) ? '@' + activeConvo.counterpart_username : '';
+        const txt = giver
+          ? (ar ? `اخترتَ ${other} لـ «${title}». ابدأ بمرحباً لترتيب التسليم.` : `You chose ${other} for “${title}”. Say hello to arrange the handover.`)
+          : (ar ? `مبروك! تم اختيارك لـ «${title}». ابدأ بمرحباً لترتيب التسليم.` : `Congratulations! You've been chosen for “${title}”. Say hello to arrange the handover.`);
+        const tip = ar ? 'نصيحة: اتفقا على مكان عام للتسليم، وأبقيا عنوانكما الدقيق خاصاً.' : 'Tip: agree a public meeting spot, and keep your exact address private.';
+        return `<div class="chat-match-note"><div class="chat-match-title">${giver ? '🤝' : '🎉'} ${escapeHtml(txt)}</div><div class="chat-match-tip">${escapeHtml(tip)}</div></div>`;
+  }
+
   function renderMessages(messages){
     const container = document.getElementById('chatMessages');
-    if (messages.length === 0){
+    const hasSystemNote = messages.some(m => m.system_kind === 'matched');
+    if (messages.filter(m => !m.system_kind).length === 0){
       const ar = currentLang === 'ar';
       const giver = !!(activeConvo && activeConvo.is_poster);
       const ideas = giver
@@ -588,9 +604,9 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
               : ['Thank you so much! When and where can I collect it?', 'Hi! What day and time suits you for pickup?', 'Could you let me know the pickup area, please?']);
       const tip = ar ? 'نصيحة: اتفقا على مكان عام للتسليم، وأبقيا عنوانكما الدقيق خاصاً حتى تطمئنا.'
                      : 'Tip: agree a public meeting spot, and keep your exact address private until you feel comfortable.';
-      container.innerHTML = `<div class="chat-empty">${ar ? 'لا توجد رسائل بعد. ابدأ بمرحباً!' : 'No messages yet. Say hello!'}</div>
+      container.innerHTML = (hasSystemNote ? matchNoteHtml() : `<div class="chat-empty">${ar ? 'لا توجد رسائل بعد. ابدأ بمرحباً!' : 'No messages yet. Say hello!'}</div>`) + `
         <div class="chat-suggest"><div class="chat-suggest-label">${ar ? 'اقتراحات — اضغط لإضافتها' : 'Quick replies — tap to use'}</div>${ideas.map(t => `<button type="button" data-idea="${escapeHtml(t).replace(/"/g, '&quot;')}">${escapeHtml(t)}</button>`).join('')}</div>
-        <div class="chat-tip">${tip}</div>`;
+        ${hasSystemNote ? '' : `<div class="chat-tip">${tip}</div>`}`;
       container.querySelectorAll('[data-idea]').forEach(b => b.addEventListener('click', () => {
         const input = document.getElementById('chatInput');
         input.value = b.getAttribute('data-idea');
@@ -598,7 +614,9 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       }));
       return;
     }
+    const hasUserMsg = messages.some(m => !m.system_kind);
     container.innerHTML = messages.map(m => {
+      if (m.system_kind === 'matched') return matchNoteHtml();
       const sent = m.sender_user_id === currentUserId;
       const time = new Date(m.created_at).toLocaleTimeString(currentLang === 'ar' ? 'ar' : 'en', { hour: '2-digit', minute: '2-digit' });
       return `<div class="msg-bubble ${sent ? 'sent' : 'received'}">${escapeHtml(m.body)}<div class="msg-time">${time}</div></div>`;
