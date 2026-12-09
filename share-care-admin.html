@@ -552,7 +552,7 @@ async function handleAct(btn) {
       await rpc('sc_admin_review_report', { p_id: id, p_status: st, p_notes: notes });
       toast('Report ' + st);
       if (st === 'upheld' && user) {
-        const s = await ask({ title: 'Suspend this member too?', text: 'Optional. You can also do this later from Members.', select: [{ v: '0', t: 'No suspension' }, { v: '7', t: '7 days' }, { v: '30', t: '30 days' }, { v: '90', t: '90 days' }], confirm: 'Apply' });
+        const s = await ask({ title: 'Suspend this member too?', text: 'Optional. You can also do this later from Members.', select: [{ v: '30', t: '30 days (standard)' }, { v: '7', t: '7 days' }, { v: '90', t: '90 days' }, { v: '0', t: 'No suspension' }], confirm: 'Apply' });
         if (s && s.sel !== '0') { await rpc('sc_admin_suspend', { p_user_id: user, p_days: parseInt(s.sel, 10) }); toast('Member suspended'); }
       }
     }
