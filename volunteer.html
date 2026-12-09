@@ -781,6 +781,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
   const [admins,setAdmins]=useState([]);
   const [opps,setOpps]=useState([]);
   const [oppSignups,setOppSignups]=useState({});
+  const [openOpps,setOpenOpps]=useState({});
   const [hoursPending,setHoursPending]=useState([]);
   const [hourLogs,setHourLogs]=useState([]);
   const [toast,setToast]=useState(null);
@@ -843,7 +844,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
       sb.from("profiles").select("*").eq("approved",true).eq("role","volunteer"),
       sb.from("profiles").select("*").in("role",["admin","superadmin"]),
       oppQuery,
-      sb.from("signups").select("*,profiles(id,first_name,surname,email,phone,photo_url,is_student,student_level,student_school,is_working,profession,projects,approved,dob,role,admin_projects)"),
+      sb.from("signups").select("*,profiles(id,first_name,surname,email,phone,photo_url,is_student,student_level,student_school,is_working,profession,projects,approved,dob,role,admin_projects,nationality,fun_fact,languages,preferred_language)"),
       sb.from("hour_logs").select("*,profiles(first_name,surname,email)").eq("status","pending").order("created_at",{ascending:false}),
       sb.from("hour_logs").select("*").eq("status","approved").order("date",{ascending:false}),
     ]);
@@ -1489,6 +1490,10 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
 
       {tab==="opps"&&<div>
         <h2 style={{fontFamily:HF,fontSize:16,fontWeight:900,textTransform:"uppercase",color:DK,marginBottom:12}}>Opportunities & Sign-ups</h2>
+        {opps.length>0&&<div style={{display:"flex",gap:8,marginBottom:12}}>
+          <button onClick={()=>setOpenOpps(Object.fromEntries(opps.map(x=>[x.id,true])))} style={{background:PL,color:DK,border:"1px solid "+BR,borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>Expand all</button>
+          <button onClick={()=>setOpenOpps({})} style={{background:PL,color:DK,border:"1px solid "+BR,borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>Collapse all</button>
+        </div>}
         {adminSignupModal&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:999,display:"flex",alignItems:"flex-end"}}>
           <div style={{background:"#fff",borderRadius:"20px 20px 0 0",padding:"24px 20px",width:"100%",maxHeight:"80vh",overflowY:"auto"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
@@ -1520,14 +1525,15 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
           const pendingSups=sups.filter(s=>s.status==="pending");
           const approvedSups=sups.filter(s=>s.status==="approved");
           const manage=canManageOpp(o);
+          const isOpen=!!openOpps[o.id];
           return <div key={o.id} style={{background:"#fff",borderRadius:14,padding:"14px 16px",border:"1px solid "+BR,marginBottom:12,borderLeft:"4px solid "+p.bg,opacity:manage?1:0.85}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
-              <div style={{flex:1}}>
+              <div style={{flex:1,cursor:"pointer"}} onClick={()=>setOpenOpps(m=>{return{...m,[o.id]:!m[o.id]};})}>
                 <Tag pid={o.project} sm/>
                 {o.students_only&&<span style={{background:"#EDE9FE",color:"#5B21B6",borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,marginLeft:6}}>🎓 Students Only</span>}
                 {o.type==="ongoing"&&<span style={{background:"#7C3AED",color:"#fff",borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,marginLeft:6}}>🤝 Join the FAF Team</span>}
                 {!manage&&<span style={{background:"#F1F5F9",color:MT,borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,marginLeft:6}}>👁 View only</span>}
-                <div style={{fontWeight:700,fontSize:15,marginTop:6,color:DK,fontFamily:BF}}>{o.title}</div>
+                <div style={{fontWeight:700,fontSize:15,marginTop:6,color:DK,fontFamily:BF}}><span style={{display:"inline-block",width:16,color:MT}}>{isOpen?"▾":"▸"}</span>{o.title}</div>
                 <div style={{fontSize:12,color:MT,marginTop:2}}>{o.type==="ongoing"?"🤝 "+(o.end_date?"Runs "+o.date+" – "+o.end_date:"Ongoing since "+o.date):"📅 "+o.date+(o.start_time?" · ⏰ "+o.start_time+(o.end_time?" – "+o.end_time:""):"")} · 📍 {o.location}{o.type!=="ongoing"?" · "+o.hours+"h":commitLabel(o)}</div>
                 <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}>
                   {pendingSups.length>0&&<span style={{background:"#FEF3C7",color:"#D97706",borderRadius:20,padding:"2px 8px",fontSize:11,fontWeight:700}}>⏳ {pendingSups.length} pending</span>}
@@ -1552,7 +1558,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                   <button onClick={()=>adminSignUp(o)} style={{background:o.type==="ongoing"?"#7C3AED":p.bg,color:"#fff",border:"none",borderRadius:8,padding:"8px 16px",cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:BF}}>{o.type==="ongoing"?"Join the FAF Team →":"Sign Up →"}</button>
                 </div>;
               })()}
-              {manage&&<div style={{display:"flex",gap:6,marginLeft:10,flexShrink:0}}>
+              {manage&&isOpen&&<div style={{display:"flex",gap:6,marginLeft:10,flexShrink:0,flexWrap:"wrap"}}>
                 <button onClick={()=>setEditOpp({...o})} style={{background:PL,color:DK,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Edit</button>
                 <button onClick={()=>{
                   const rows=oppSignups[o.id]||[];
@@ -1577,8 +1583,8 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                 <button onClick={()=>delOpp(o.id,o.title,o.project)} style={{background:"#FEE2E2",color:"#DC2626",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Cancel Event</button>
               </div>}
             </div>
-            {!manage&&sups.length>0&&<p style={{fontSize:11,color:MT,borderTop:"1px solid "+BR,paddingTop:8,marginTop:8}}>Sign-up management is handled by that event's admins.</p>}
-            {manage&&sups.length>0&&<div style={{borderTop:"1px solid "+BR,paddingTop:10,marginTop:8}}>
+            {isOpen&&!manage&&sups.length>0&&<p style={{fontSize:11,color:MT,borderTop:"1px solid "+BR,paddingTop:8,marginTop:8}}>Sign-up management is handled by that event's admins.</p>}
+            {isOpen&&manage&&sups.length>0&&<div style={{borderTop:"1px solid "+BR,paddingTop:10,marginTop:8}}>
               {sups.map(s=><div key={s.volunteer_id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderBottom:"1px solid #F0FDF4",flexWrap:"wrap"}}>
                 <button onClick={()=>setViewProf(s.profiles)} style={{background:"none",border:"none",cursor:"pointer",display:"flex",alignItems:"center",gap:8,flex:1,textAlign:"left",padding:0}}>
                   <Avtr u={s.profiles} sz={32}/>
