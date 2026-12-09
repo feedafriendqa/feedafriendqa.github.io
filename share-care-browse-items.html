@@ -83,6 +83,8 @@ header{display:flex;align-items:center;justify-content:space-between;padding:16p
 .item-badge{position:absolute;top:8px;left:8px;font-size:9.5px;font-weight:800;color:#fff;padding:3px 8px;border-radius:999px;}
 .item-info{padding:10px 11px 12px;}
 .item-title{font-weight:800;font-size:12.5px;color:#2B2F2C;margin-bottom:4px;line-height:1.25;}
+.item-giver{margin-top:6px;font-size:11px;color:#5d655e;font-weight:600;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.item-giver b{color:#1f2a22;font-weight:800;}
 .item-meta{display:flex;justify-content:space-between;font-size:10px;color:#8a8f8a;font-weight:600;}
 
 .empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
@@ -254,6 +256,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
   let activeTab = 'items';
   let searchTerm = '';
   let allItems = [];
+  let giverMap = {};
+  function escHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   let allRequests = [];
   let currentUserId = null;
   let nearMeActive = false;
@@ -473,6 +477,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
         <div class="item-info">
           <div class="item-title">${item.title}</div>
           <div class="item-meta"><span>${item.location}</span>${rightMeta}</div>
+          ${giverMap[item.id] ? `<div class="item-giver">${currentLang === 'ar' ? 'من' : 'by'} <b>${escHtml(giverMap[item.id].username)}</b>${window.ScTrust && giverMap[item.id].trust && giverMap[item.id].trust !== 'none' ? ' ' + window.ScTrust.html(giverMap[item.id].trust, currentLang) : ''}</div>` : ''}
         </div>
       `;
       grid.appendChild(card);
@@ -554,6 +559,10 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     ]);
     if (!itemsRes.error && itemsRes.data) {
       allItems = itemsRes.data;
+      try {
+        const { data: gv } = await sb.rpc('sc_item_givers', { p_item_ids: allItems.map(i => i.id) });
+        (gv || []).forEach(g => { giverMap[g.item_id] = g; });
+      } catch (e) { /* givers are a nicety; the page works without them */ }
     }
     if (!locationsRes.error && locationsRes.data) {
       locationsRes.data.forEach(loc => {
@@ -582,6 +591,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     });
   }
 </script>
+<script src="share-care-trust.js"></script>
 <script src="share-care-badge.js" defer></script>
 </body>
 </html>
