@@ -653,6 +653,21 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
           vBox.style.display = 'block';
           vStatus.className = 'verify-status pending';
           vStatus.textContent = currentLang === 'ar' ? 'جارٍ التحقق...' : 'Checking verification...';
+          // One account per family, adults only: refuse before going any further.
+          const { data: gate } = await sb.rpc('sc_qid_signup_check', { p_qid: result.qid_number });
+          member.blocked = (gate && gate !== 'ok') ? gate : null;
+          if (member.blocked) {
+            const msgs = {
+              minor: ['Share & Care accounts are for adults. Please ask a parent to register with their QID instead.', 'حسابات «شارك و اهتم» للبالغين. يرجى أن يسجّل أحد الوالدين ببطاقته الشخصية بدلاً من ذلك.'],
+              family_taken: ['Someone in your family already has a Share & Care account (one account per family). Please log in with that account, or WhatsApp us on 3086 7777.', 'لدى أسرتك حساب «شارك و اهتم» بالفعل (حساب واحد لكل أسرة). يرجى تسجيل الدخول بذلك الحساب أو مراسلتنا على واتساب 3086 7777.'],
+              taken: ['This QID is already linked to another account. Please log in, or WhatsApp us on 3086 7777.', 'هذه البطاقة مرتبطة بحساب آخر. يرجى تسجيل الدخول أو مراسلتنا على واتساب 3086 7777.']
+            };
+            const pair = msgs[member.blocked] || msgs.taken;
+            vStatus.className = 'verify-status no';
+            vStatus.textContent = currentLang === 'ar' ? pair[1] : pair[0];
+            updateHouseholdSizeDisplay();
+            return;
+          }
           const { data: vData } = await sb.rpc('check_share_care_verification', { p_qid: result.qid_number, p_whatsapp: null });
           if (vData && vData.length && vData[0].is_verified) {
             member.friend_id = vData[0].matched_friend_id;
@@ -869,6 +884,14 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       errorEl.textContent = currentLang === 'ar'
         ? 'يرجى إكمال جميع الحقول باسم مستخدم متاح وكلمة مرور من 6 أحرف على الأقل.'
         : 'Please complete all fields with an available username and a password of at least 6 characters.';
+      errorEl.style.display = 'block';
+      return;
+    }
+
+    if (wantsReceiver && primaryMember.blocked) {
+      errorEl.textContent = currentLang === 'ar'
+        ? 'لا يمكن إكمال التسجيل كمستفيد بهذه البطاقة. يرجى مراجعة الرسالة أسفل البطاقة الممسوحة.'
+        : 'We can\'t register you as a recipient with this QID. Please read the message under the scanned card.';
       errorEl.style.display = 'block';
       return;
     }
