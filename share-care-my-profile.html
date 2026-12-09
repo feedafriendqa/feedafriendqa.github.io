@@ -796,6 +796,17 @@ html[dir="rtl"] .scanned-field{flex-direction:row-reverse;}
       return;
     }
 
+    if (data && (data.error === 'email_required' || data.error === 'invalid_email' || data.error === 'email_taken')) {
+      const m = {
+        email_required: ['Please keep an email address on your account — it is how you reset a forgotten password.', 'يرجى إبقاء بريد إلكتروني على حسابك — فهو وسيلتك لإعادة تعيين كلمة المرور المنسية.'],
+        invalid_email: ['Please enter a valid email address.', 'يرجى إدخال بريد إلكتروني صحيح.'],
+        email_taken: ['That email already belongs to another account.', 'هذا البريد الإلكتروني مرتبط بحساب آخر.']
+      }[data.error];
+      errEl.textContent = currentLang === 'ar' ? m[1] : m[0];
+      errEl.style.display = 'block';
+      return;
+    }
+
     // Keep in-memory data consistent so both tabs reflect the change immediately.
     if (accountRow) {
       accountRow.full_name = fullName;

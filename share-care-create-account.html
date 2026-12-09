@@ -311,7 +311,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       <div class="field-group">
         <label class="field-label" data-en="Choose a username" data-ar="اختر اسم مستخدم">Choose a username</label>
         <input class="text-input" type="text" id="username" autocapitalize="off" autocomplete="off" required>
-        <span class="field-hint" id="usernameHint" data-en="Used to log back in later." data-ar="يُستخدم لتسجيل الدخول لاحقاً.">Used to log back in later.</span>
+        <span class="field-hint" id="usernameHint" data-en="The name other members see. It isn&#39;t your real name." data-ar="الاسم الذي يراه الأعضاء الآخرون. ليس اسمك الحقيقي.">The name other members see. It isn&#39;t your real name.</span>
       </div>
 
       <div class="field-group">
@@ -739,15 +739,15 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     clearTimeout(usernameTimer);
     if (val.length < 3) {
       hint.className = 'field-hint';
-      hint.textContent = currentLang === 'ar' ? 'يُستخدم لتسجيل الدخول لاحقاً.' : 'Used to log back in later.';
+      hint.textContent = currentLang === 'ar' ? 'الاسم الذي يراه الأعضاء الآخرون. ليس اسمك الحقيقي.' : "The name other members see. It isn't your real name.";
       return;
     }
     hint.className = 'field-hint';
     hint.textContent = currentLang === 'ar' ? 'جارٍ التحقق من التوفر...' : 'Checking availability...';
     usernameTimer = setTimeout(async () => {
-      const { data, error } = await sb.from('share_care_account_username_check').select('username').eq('username', val).maybeSingle();
+      const { data: isFree, error } = await sb.rpc('sc_username_available', { p_username: val });
       if (error) return;
-      if (data) {
+      if (isFree === false) {
         hint.className = 'field-hint error';
         hint.textContent = currentLang === 'ar' ? 'اسم المستخدم هذا مُستخدم بالفعل — جرّب آخر.' : 'That username is already taken — try another.';
         usernameAvailable = false;
