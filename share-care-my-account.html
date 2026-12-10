@@ -155,6 +155,9 @@ html[dir="rtl"] .attn-box.calm{border-right-color:var(--green);}
 .request-status-pill.given{background:#E7F3EB;color:var(--green-dark);}
 .fb-note{margin:0 14px 12px;background:#EEF6FF;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45;color:#14507F;display:flex;flex-direction:column;gap:2px}
 .fb-note b{font-weight:800}
+.fb-note.rej{background:#FDECEA;color:#8E2A20}
+.item-edit-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 14px 12px;font-size:12px;color:var(--muted);font-weight:700}
+.item-edit-btn{display:inline-block;background:#fff;color:var(--green-dark);border:1.5px solid var(--green);border-radius:999px;padding:7px 16px;font-weight:800;font-size:13px;text-decoration:none}
 .request-status-pill.pending_review{background:#FFF4E0;color:#9a6b0a;}
 .request-status-pill.rejected{background:#FDEDEA;color:#B3382A;}
 .request-card-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
@@ -633,6 +636,8 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
         </div>
         <span class="icon chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
       </div>
+      ${(['pending_review','available','rejected'].includes(item.status) && !item.has_match && item.id !== 'demo-item') ? `<div class="item-edit-row"><a class="item-edit-btn" href="share-care-post-item.html?edit=${item.id}">${currentLang === 'ar' ? 'تعديل الغرض' : 'Edit this item'}</a>${item.status === 'available' ? `<span>${currentLang === 'ar' ? 'سيعود للمراجعة بعد التعديل' : 'It goes back for review after you edit'}</span>` : ''}</div>` : ''}
+      ${(item.status === 'rejected' && item.rejection_reason) ? `<div class="fb-note rej"><b>${currentLang === 'ar' ? 'سبب الرفض' : 'Why it was not approved'}</b><span>${escA(item.rejection_reason)}</span></div>` : ''}
       ${(item.feedback && item.feedback.length) ? `<div class="fb-note"><b>${currentLang === 'ar' ? 'ملاحظة من فيد أ فريند' : 'Note from Feed a Friend'}</b><span>${escA(item.feedback[0].message)}</span></div>` : ''}
       <div class="matches-panel"></div>
     `;
@@ -732,7 +737,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
     const listEl = document.getElementById('itemList');
     const emptyEl = document.getElementById('emptyState');
     const { data: items, error } = await sb.from('share_care_items')
-      .select('id, title, category, status, photo_url, created_at')
+      .select('id, title, category, status, photo_url, created_at, rejection_reason')
       .eq('posted_by_user_id', currentUserId)
       .order('created_at', { ascending: false });
     if (error || !items || items.length === 0) {

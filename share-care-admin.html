@@ -94,7 +94,10 @@ button{font-family:inherit;cursor:pointer}
 .btn{border:none;border-radius:20px;padding:9px 18px;font-size:13px;font-weight:800}
 .btn-ok{background:var(--green-dark);color:#fff}
 .btn-no{background:#fff;color:var(--red);border:1.5px solid var(--red)}
-.fb-sent{background:#EEF6FF!important;color:#14507F!important}
+.edited-flag{background:#FFF4E0;color:#7a5208;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12.5px;font-weight:700}
+.edited-flag ul,.item-history ul{margin:6px 0 0;padding-left:18px;font-weight:600}
+.item-history{margin-top:8px;background:#EEF6FF;color:#14507F;border-radius:8px;padding:8px 10px;font-size:12.5px}
+.item-history summary{cursor:pointer;font-weight:800}
 .btn-soft{background:#fff;color:var(--green-dark);border:1.5px solid var(--green)}
 .btn:disabled{opacity:.5}
 .empty{text-align:center;color:var(--muted);font-weight:700;padding:50px 10px;background:#fff;border:1px dashed var(--border);border-radius:var(--radius)}
@@ -384,13 +387,40 @@ async function render() {
 }
 
 /* ---------- views ---------- */
+const FIELD_LABEL = { title: 'Name', category: 'Category', condition: 'Condition', description: 'Description', location: 'Location', photos: 'Photos', delivery: 'Delivery' };
+function changeLine(k, c) {
+  if (k === 'photos') {
+    const n = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean).length;
+    return `<li><b>Photos</b> changed (${n(c.from)} → ${n(c.to)})</li>`;
+  }
+  const show = (v) => (v === true ? 'Can deliver' : v === false ? 'Collection only' : (v ? esc(k === 'category' || k === 'condition' ? label(v) : v) : '<i>empty</i>'));
+  return `<li><b>${FIELD_LABEL[k] || esc(k)}:</b> <s>${show(c.from)}</s> → ${show(c.to)}</li>`;
+}
+function editBlock(i, edits, fbs) {
+  let html = '';
+  if (i.status === 'pending_review' && edits.length) {
+    const e = edits[0];
+    html += `<div class="edited-flag"><b>Edited by the poster</b> ${fmt(e.created_at)} (it was ${esc(String(e.from_status).replace('_', ' '))} before)<ul>${Object.keys(e.changes || {}).map((k) => changeLine(k, e.changes[k])).join('')}</ul></div>`;
+  }
+  const events = [
+    ...fbs.map((f) => ({ t: f.created_at, html: `<li><b>Feedback sent</b> ${fmt(f.created_at)}${f.sent_by_email ? ' by ' + esc(f.sent_by_email) : ''}: ${esc(f.message)}</li>` })),
+    ...edits.map((e) => ({ t: e.created_at, html: `<li><b>Edited by poster</b> ${fmt(e.created_at)} (was ${esc(String(e.from_status).replace('_', ' '))}): ${Object.keys(e.changes || {}).map((k) => FIELD_LABEL[k] || k).join(', ')}</li>` }))
+  ].sort((a, b) => new Date(b.t) - new Date(a.t));
+  if (events.length) html += `<details class="item-history"${i.status === 'pending_review' ? ' open' : ''}><summary>History (${events.length})</summary><ul>${events.map((x) => x.html).join('')}</ul></details>`;
+  return html;
+}
 async function viewItems() {
   const f = flt.items;
   const all = await rpc('sc_admin_list_items', { p_status: null });
   const fbMap = {};
   try {
-    const { data: fbRows } = await sb.from('share_care_item_feedback').select('item_id, message, created_at').order('created_at', { ascending: false });
+    const { data: fbRows } = await sb.from('share_care_item_feedback').select('item_id, message, created_at, sent_by_email').order('created_at', { ascending: false });
     (fbRows || []).forEach((r) => { (fbMap[r.item_id] = fbMap[r.item_id] || []).push(r); });
+  } catch (_e) {}
+  const edMap = {};
+  try {
+    const { data: edRows } = await sb.from('share_care_item_edits').select('item_id, from_status, changes, created_at').order('created_at', { ascending: false });
+    (edRows || []).forEach((r) => { (edMap[r.item_id] = edMap[r.item_id] || []).push(r); });
   } catch (_e) {}
   const list = f === 'all' ? all : all.filter((i) => i.status === f);
   const n = (s) => all.filter((i) => i.status === s).length;
@@ -412,7 +442,7 @@ async function viewItems() {
         <p class="desc">${esc(i.description)}</p>
         <div class="meta"><b>${esc(i.poster_name || 'Unknown poster')}</b>${i.poster_phone ? ' · ' + waLink(i.poster_phone) : ''}${i.poster_email ? '<br>' + esc(i.poster_email) : ''}<br>${esc(i.location || i.poster_location || '')}<br>Posted ${fmt(i.created_at)}${i.interest_count ? ` · ${i.interest_count} interested` : ''}</div>
         ${i.rejection_reason ? `<div class="reason">Reason: ${esc(i.rejection_reason)}</div>` : ''}
-        ${(fbMap[i.id] || []).map((f) => `<div class="reason fb-sent">Feedback sent ${fmt(f.created_at)}: ${esc(f.message)}</div>`).join('')}
+        ${editBlock(i, edMap[i.id] || [], fbMap[i.id] || [])}
       </div>
       ${acts ? `<div class="card-actions">${acts}</div>` : ''}
     </div>`;

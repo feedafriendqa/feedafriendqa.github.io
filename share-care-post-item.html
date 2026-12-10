@@ -268,7 +268,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
   <div class="overlay"></div>
   <div class="caption">
     <div class="eyebrow" data-en="Share &amp; Care" data-ar="شارك و اهتم">Share &amp; Care</div>
-    <h1 data-en="Post an Item" data-ar="أضف غرضاً">Post an Item</h1>
+    <h1 id="pageTitle" data-en="Post an Item" data-ar="أضف غرضاً">Post an Item</h1>
   </div>
 </div>
 
@@ -304,7 +304,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
   <div class="form-wrap" id="formWrap">
     <form id="postItemForm">
 
-      <div class="field-group">
+      <div id="editBanner" style="display:none;"></div>
+      <div class="field-group" id="whatsappGroup">
         <label class="field-label" data-en="Your WhatsApp number" data-ar="رقم الواتساب">Your WhatsApp number</label>
         <input class="text-input" type="tel" id="whatsapp" placeholder="+974 5X XX XX XX" required>
         <span class="field-hint" id="whatsappHint" data-en="Used to identify you as the giver, and to arrange hand-over after a match." data-ar="يُستخدم لتحديد هويتك كمانح، ولترتيب التسليم بعد المطابقة.">Used to identify you as the giver, and to arrange hand-over after a match.</span>
@@ -330,7 +331,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
       <button type="submit" class="submit-btn" id="submitBtn">
         <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        <span data-en="Post to Share &amp; Care" data-ar="انشر في شارك و اهتم">Post to Share &amp; Care</span>
+        <span id="submitLabel" data-en="Post to Share &amp; Care" data-ar="انشر في شارك و اهتم">Post to Share &amp; Care</span>
       </button>
     </form>
   </div>
@@ -338,7 +339,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
   <div class="confirm-screen" id="confirmScreen">
     <canvas id="confettiCanvas" style="position:fixed;inset:0;pointer-events:none;z-index:999;"></canvas>
     <div class="confirm-ic"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-    <h2 data-en="Posted!" data-ar="تم النشر!">Posted!</h2>
+    <h2 id="confirmTitle" data-en="Posted!" data-ar="تم النشر!">Posted!</h2>
     <p id="confirmCountText" style="font-weight:800;color:var(--green-dark);font-size:15px;margin-bottom:6px;"></p>
     <p id="confirmText" data-en="Thank you for helping our friends in need — our team usually reviews posts within 48 hours, and it'll go live once approved. We'll email you as soon as it's decided. From there, as people show interest, you'll choose who to match with from My Account, where you can chat and arrange the handover." data-ar="شكراً لمساعدتك أصدقاءنا المحتاجين — يراجع فريقنا المنشورات عادةً خلال 48 ساعة، وسيظهر بمجرد الموافقة عليه. سنراسلك بالبريد الإلكتروني فور اتخاذ القرار. بعدها، عندما يبدي أشخاص اهتمامهم، ستختار من تريد مطابقته من صفحة حسابي، حيث يمكنك التواصل وترتيب التسليم.">Thank you for helping our friends in need — our team usually reviews posts within 48 hours, and it'll go live once approved. We'll email you as soon as it's decided. From there, as people show interest, you'll choose who to match with from My Account, where you can chat and arrange the handover.</p>
     <div style="margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
@@ -499,6 +500,8 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       resolve(blob);
     }, 'image/jpeg', 0.88);
   });
+  const EDIT_ID = new URLSearchParams(window.location.search).get('edit');
+  let editOriginal = null; // the item as it was when the edit screen opened
   let items = [];
   let itemSeq = 0;
   let quotaInfo = null; // { donation_count, today_donation_id, can_post }
@@ -528,6 +531,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
   // ===== Auth: gate posting behind login, shared across every FAF portal on this Supabase project =====
   let currentAccount = null; // row from share_care_accounts for the signed-in user
+  let editStarted = false;
 
   function showSignedOutUI(){
     document.getElementById('authGate').style.display = 'block';
@@ -565,6 +569,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       showSignedOutUI(); return;
     }
     showSignedInUI(account);
+    if (EDIT_ID && !editStarted) { editStarted = true; startEdit(); }
     const authLink = document.getElementById('authNavLink');
     const authText = document.getElementById('authNavText');
     const authIcon = document.getElementById('authNavIcon');
@@ -647,7 +652,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
   }
 
   // ===== Item rows =====
-  function addItemRow(){
+  function addItemRow(prefill){
     itemSeq++;
     const item = { id: 'i' + itemSeq, category: null, condition: null, delivery_available: false, photos: [] };
     items.push(item);
@@ -782,6 +787,16 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
         renderThumbs();
       }
     });
+    if (prefill) {
+      item.title = prefill.title || '';
+      item.description = prefill.description || '';
+      item.photos = prefill.photos || [];
+      card.querySelector('[data-field="title"]').value = item.title;
+      card.querySelector('[data-field="description"]').value = item.description;
+      const catEl = card.querySelector('[data-cat="' + prefill.category + '"]'); if (catEl) catEl.click();
+      const condEl = card.querySelector('[data-cond="' + prefill.condition + '"]'); if (condEl) condEl.click();
+      const delEl = card.querySelector('[data-delivery="' + (prefill.delivery_available ? 'deliver' : 'collection') + '"]'); if (delEl) delEl.click();
+    }
     renderThumbs();
 
     if (!isFirst) {
@@ -799,8 +814,49 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       card.querySelector('.item-tag').textContent = `${currentLang === 'ar' ? 'غرض' : 'Item'} ${idx + 1}`;
     });
   }
-  document.getElementById('addItemBtn').addEventListener('click', addItemRow);
-  addItemRow();
+  document.getElementById('addItemBtn').addEventListener('click', () => addItemRow());
+  if (!EDIT_ID) addItemRow();
+
+  // ===== Edit mode (?edit=<item id>): change an item that is in review, live, or was rejected; it then goes back for review =====
+  const EDIT_TXT = {
+    title:{en:'Edit your item',ar:'عدّل غرضك'}, send:{en:'Send for review',ar:'أرسل للمراجعة'},
+    cantEdit:{en:'This item can no longer be edited.',ar:'لا يمكن تعديل هذا الغرض بعد الآن.'},
+    live:{en:'This item is live now. When you save, it is hidden until our team checks it again (usually within 48 hours).',ar:'هذا الغرض ظاهر الآن. عند الحفظ سيختفي حتى يراجعه فريقنا مجدداً (عادةً خلال 48 ساعة).'},
+    rejected:{en:'Make your changes, then send it for review again.',ar:'أجرِ تعديلاتك ثم أرسله للمراجعة مرة أخرى.'},
+    review:{en:'Our team has not checked this yet. Your changes will be seen when they do.',ar:'لم يراجعه فريقنا بعد. ستظهر تعديلاتك عند المراجعة.'},
+    note:{en:'Note from Feed a Friend',ar:'ملاحظة من فيد أ فريند'},
+    doneTitle:{en:'Sent for review!',ar:'تم الإرسال للمراجعة!'},
+    doneText:{en:'Thank you! Our team will check your changes, usually within 48 hours. We will email you when it is decided.',ar:'شكراً لك! سيراجع فريقنا تعديلاتك عادةً خلال 48 ساعة. سنراسلك عند اتخاذ القرار.'},
+    noChange:{en:'You have not changed anything yet.',ar:'لم تُجرِ أي تغيير بعد.'}
+  };
+  const et = (k) => EDIT_TXT[k][currentLang === 'ar' ? 'ar' : 'en'];
+  function setText(id, key){ const el = document.getElementById(id); if (!el) return; el.setAttribute('data-en', EDIT_TXT[key].en); el.setAttribute('data-ar', EDIT_TXT[key].ar); el.textContent = et(key); }
+
+  async function startEdit(){
+    document.getElementById('whatsapp').required = false;
+    ['whatsappGroup','addItemBtn','donationNoteSlot'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    setText('pageTitle','title'); setText('submitLabel','send');
+    const banner = document.getElementById('editBanner');
+    const box = (html, bg, fg) => { banner.style.display = 'block'; banner.innerHTML = `<div style="background:${bg};color:${fg};border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:700;margin-bottom:14px;">${html}</div>`; };
+    const { data: it, error } = await sb.from('share_care_items')
+      .select('id,title,category,description,condition,location,status,photo_url,delivery_available,rejection_reason').eq('id', EDIT_ID).maybeSingle();
+    if (error || !it || !['pending_review','available','rejected'].includes(it.status)) {
+      document.getElementById('formWrap').classList.add('hide');
+      box(et('cantEdit'), '#FDECEA', '#8E2A20');
+      return;
+    }
+    editOriginal = it;
+    document.getElementById('location').value = it.location || '';
+    addItemRow({
+      title: it.title, description: it.description, category: it.category, condition: it.condition,
+      delivery_available: it.delivery_available, photos: it.photo_url ? it.photo_url.split(',').map(u => u.trim()).filter(Boolean) : []
+    });
+    let html = it.status === 'available' ? et('live') : (it.status === 'rejected' ? et('rejected') : et('review'));
+    const { data: fb } = await sb.from('share_care_item_feedback').select('message').eq('item_id', EDIT_ID).order('created_at', { ascending: false }).limit(1);
+    if (fb && fb.length) html += `<div style="margin-top:8px;"><b>${et('note')}:</b> ${String(fb[0].message).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</div>`;
+    if (it.status === 'rejected' && it.rejection_reason) html += `<div style="margin-top:8px;"><b>${currentLang === 'ar' ? 'سبب الرفض' : 'Why it was not approved'}:</b> ${String(it.rejection_reason).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</div>`;
+    box(html, it.status === 'available' ? '#FFF4E0' : '#EEF6FF', it.status === 'available' ? '#7a5208' : '#14507F');
+  }
 
   // ===== Submit =====
   function fireConfetti() {
@@ -854,6 +910,28 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 
   document.getElementById('postItemForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (EDIT_ID) {
+      const it = items[0], loc = document.getElementById('location').value.trim(), errEl = document.getElementById('formError');
+      if (!it || !it.title || !it.category || !loc) { errEl.textContent = currentLang === 'ar' ? 'يرجى إكمال الاسم والفئة والموقع.' : 'Please add a name, a category and a location.'; errEl.style.display = 'block'; return; }
+      errEl.style.display = 'none';
+      const btn = document.getElementById('submitBtn'); btn.disabled = true;
+      const { error: rpcErr } = await sb.rpc('sc_edit_item', {
+        p_id: EDIT_ID, p_title: it.title, p_category: it.category, p_condition: it.condition || null,
+        p_description: it.description || null, p_location: loc,
+        p_photo_url: (it.photos && it.photos.length) ? it.photos.join(',') : null, p_delivery: !!it.delivery_available
+      });
+      if (rpcErr) {
+        btn.disabled = false;
+        errEl.textContent = rpcErr.message; errEl.style.display = 'block';
+        return;
+      }
+      document.getElementById('formWrap').classList.add('hide');
+      document.getElementById('editBanner').style.display = 'none';
+      setText('confirmTitle','doneTitle'); setText('confirmText','doneText');
+      document.getElementById('confirmCountText').textContent = '';
+      document.getElementById('confirmScreen').classList.add('show');
+      return;
+    }
     const whatsapp = document.getElementById('whatsapp').value.trim();
     const location = document.getElementById('location').value.trim();
     const validItems = items.filter(i => i.title && i.category);
