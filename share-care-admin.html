@@ -94,6 +94,7 @@ button{font-family:inherit;cursor:pointer}
 .btn{border:none;border-radius:20px;padding:9px 18px;font-size:13px;font-weight:800}
 .btn-ok{background:var(--green-dark);color:#fff}
 .btn-no{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+.fb-sent{background:#EEF6FF!important;color:#14507F!important}
 .btn-soft{background:#fff;color:var(--green-dark);border:1.5px solid var(--green)}
 .btn:disabled{opacity:.5}
 .empty{text-align:center;color:var(--muted);font-weight:700;padding:50px 10px;background:#fff;border:1px dashed var(--border);border-radius:var(--radius)}
@@ -386,6 +387,11 @@ async function render() {
 async function viewItems() {
   const f = flt.items;
   const all = await rpc('sc_admin_list_items', { p_status: null });
+  const fbMap = {};
+  try {
+    const { data: fbRows } = await sb.from('share_care_item_feedback').select('item_id, message, created_at').order('created_at', { ascending: false });
+    (fbRows || []).forEach((r) => { (fbMap[r.item_id] = fbMap[r.item_id] || []).push(r); });
+  } catch (_e) {}
   const list = f === 'all' ? all : all.filter((i) => i.status === f);
   const n = (s) => all.filter((i) => i.status === s).length;
   const bar = filtersHtml([['pending_review', `To review (${n('pending_review')})`], ['available', `Live (${n('available')})`], ['given', `Given (${n('given')})`], ['rejected', `Rejected (${n('rejected')})`], ['removed', `Removed (${n('removed')})`], ['all', `All (${all.length})`]]);
@@ -393,9 +399,9 @@ async function viewItems() {
   return bar + `<div class="grid">${list.map((i) => {
     const pu = photoList(i.photo_url).join('|');
     const acts = i.status === 'pending_review'
-      ? `<button class="btn btn-ok" data-act="item-approve" data-id="${i.id}">Approve</button><button class="btn btn-no" data-act="item-reject" data-id="${i.id}">Reject</button>`
+      ? `<button class="btn btn-ok" data-act="item-approve" data-id="${i.id}">Approve</button><button class="btn btn-no" data-act="item-reject" data-id="${i.id}">Reject</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
       : i.status === 'available'
-        ? `<button class="btn btn-no" data-act="item-remove" data-id="${i.id}">Remove from site</button>`
+        ? `<button class="btn btn-no" data-act="item-remove" data-id="${i.id}">Remove from site</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
         : (i.status === 'rejected' || i.status === 'removed')
           ? `<button class="btn btn-soft" data-act="item-approve" data-id="${i.id}">Put back live</button>` : '';
     return `<div class="card">
@@ -406,6 +412,7 @@ async function viewItems() {
         <p class="desc">${esc(i.description)}</p>
         <div class="meta"><b>${esc(i.poster_name || 'Unknown poster')}</b>${i.poster_phone ? ' · ' + waLink(i.poster_phone) : ''}${i.poster_email ? '<br>' + esc(i.poster_email) : ''}<br>${esc(i.location || i.poster_location || '')}<br>Posted ${fmt(i.created_at)}${i.interest_count ? ` · ${i.interest_count} interested` : ''}</div>
         ${i.rejection_reason ? `<div class="reason">Reason: ${esc(i.rejection_reason)}</div>` : ''}
+        ${(fbMap[i.id] || []).map((f) => `<div class="reason fb-sent">Feedback sent ${fmt(f.created_at)}: ${esc(f.message)}</div>`).join('')}
       </div>
       ${acts ? `<div class="card-actions">${acts}</div>` : ''}
     </div>`;
@@ -547,6 +554,12 @@ async function handleAct(btn) {
       const r = await ask({ title: 'Reject this item?', text: 'The reason is shown to the person who posted it.', field: true, placeholder: 'e.g. Photo is unclear — please repost with a clearer photo', confirm: 'Reject', danger: true });
       if (!r) return (btn.disabled = false);
       await rpc('sc_admin_review_item', { p_id: id, p_decision: 'reject', p_reason: r.text }); toast('Item rejected');
+    }
+    else if (a === 'item-feedback') {
+      const r = await ask({ title: 'Send feedback to the poster', text: 'They will see this on their My Account page. The item stays as it is. Use short, simple words.', field: true, placeholder: 'e.g. Please add a clearer photo of the front', confirm: 'Send' });
+      if (!r) return (btn.disabled = false);
+      if (!String(r.text || '').trim()) { toast('Please write a message', true); return (btn.disabled = false); }
+      await rpc('sc_admin_send_feedback', { p_id: id, p_message: r.text }); toast('Feedback sent');
     }
     else if (a === 'item-remove') {
       const r = await ask({ title: 'Remove from the site?', text: 'It will stop showing in Browse Items.', field: true, placeholder: 'Reason (optional)', confirm: 'Remove', danger: true });

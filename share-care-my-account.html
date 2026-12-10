@@ -153,6 +153,8 @@ html[dir="rtl"] .attn-box.calm{border-right-color:var(--green);}
 .request-status-pill.open{background:#FFF4E0;color:#9a6b0a;}
 .request-status-pill.claimed{background:#EDEFFA;color:var(--accent-dark);}
 .request-status-pill.given{background:#E7F3EB;color:var(--green-dark);}
+.fb-note{margin:0 14px 12px;background:#EEF6FF;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45;color:#14507F;display:flex;flex-direction:column;gap:2px}
+.fb-note b{font-weight:800}
 .request-status-pill.pending_review{background:#FFF4E0;color:#9a6b0a;}
 .request-status-pill.rejected{background:#FDEDEA;color:#B3382A;}
 .request-card-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
@@ -631,6 +633,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
         </div>
         <span class="icon chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
       </div>
+      ${(item.feedback && item.feedback.length) ? `<div class="fb-note"><b>${currentLang === 'ar' ? 'ملاحظة من فيد أ فريند' : 'Note from Feed a Friend'}</b><span>${escA(item.feedback[0].message)}</span></div>` : ''}
       <div class="matches-panel"></div>
     `;
     card.querySelector('.item-card-head').addEventListener('click', () => toggleItemCard(card, item));
@@ -689,6 +692,9 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       }
     });
     (window._scItems || []).forEach(it => {
+      (it.feedback || []).filter(f => !f.seen_at).slice(0, 1).forEach(f => {
+        rows.push({ rank: -1, note: it.id, title: ar ? `ملاحظة من فيد أ فريند عن "${it.title}"` : `A note from Feed a Friend about "${it.title}"`, sub: f.message, cta: ar ? 'تمام' : 'Got it' });
+      });
       if (it.status === 'pending_review') {
         rows.push({ rank: 3, quiet: true, title: ar ? `"${it.title}" قيد المراجعة` : `"${it.title}" is in review`, sub: ar ? 'عادةً خلال 48 ساعة' : 'Usually within 48 hours' });
       } else if (it.pending_interests > 0 && !it.has_match && it.status !== 'given' && it.status !== 'removed' && it.status !== 'rejected') {
@@ -706,6 +712,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       rows.map((r, i) => {
         const inner = `<span class="attn-text"><b>${escA(r.title)}</b>${r.sub ? `<small>${escA(r.sub)}</small>` : ''}</span>${r.cta ? `<span class="attn-cta">${escA(r.cta)}</span>` : ''}`;
         return r.href ? `<a class="attn-row" href="${r.href}">${inner}</a>`
+          : r.note ? `<button type="button" class="attn-row" data-note="${escA(r.note)}">${inner}</button>`
           : r.focus ? `<button type="button" class="attn-row" data-focus="${escA(r.focus)}">${inner}</button>`
           : `<div class="attn-row quiet">${inner}</div>`;
       }).join('') +
@@ -713,6 +720,12 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       `</div>`;
     box.style.display = 'block';
     box.querySelectorAll('[data-focus]').forEach(b => b.addEventListener('click', () => focusItemCard(b.getAttribute('data-focus'))));
+    box.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', async () => {
+      const id = b.getAttribute('data-note');
+      try { await sb.rpc('sc_mark_feedback_seen', { p_item: id }); } catch (_e) {}
+      (window._scItems || []).forEach(it => { if (it.id === id) (it.feedback || []).forEach(f => { f.seen_at = f.seen_at || new Date().toISOString(); }); });
+      renderAttention();
+    }));
   }
 
   async function loadItems(){
@@ -732,6 +745,11 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
     }
     emptyEl.style.display = 'none';
     const ids = items.map(i => i.id);
+    const fbByItem = {};
+    try {
+      const { data: fbRows } = await sb.from('share_care_item_feedback').select('item_id, message, created_at, seen_at').in('item_id', ids).order('created_at', { ascending: false });
+      (fbRows || []).forEach(f => { (fbByItem[f.item_id] = fbByItem[f.item_id] || []).push(f); });
+    } catch (_e) {}
     const { data: interestRows } = await sb.from('share_care_item_interests').select('item_id, status').in('item_id', ids);
     const counts = {}, pending = {}, matchedSet = {};
     (interestRows || []).forEach(r => {
@@ -744,6 +762,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       item.interest_count = counts[item.id] || 0;
       item.pending_interests = pending[item.id] || 0;
       item.has_match = !!matchedSet[item.id];
+      item.feedback = fbByItem[item.id] || [];
       listEl.appendChild(renderItemCard(item));
     });
     window._scItems = items;
