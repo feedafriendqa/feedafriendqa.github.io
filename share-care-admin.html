@@ -118,6 +118,10 @@ button{font-family:inherit;cursor:pointer}
 .toast.err{background:var(--red)}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:70;padding:16px;cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+.lightbox.multi{overflow:auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px}
+.lightbox.multi img{max-height:none;width:auto;max-width:min(100%,900px)}
+.card-photo{position:relative}
+.photo-count{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
 .loading{text-align:center;padding:50px;color:var(--muted);font-weight:700}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.who{display:none}.stat-card{flex-basis:124px}}
 </style>
@@ -201,6 +205,15 @@ function photoUrl(u) {
   if (/^https?:/i.test(u)) return u;
   return sb.storage.from(PHOTO_BUCKET).getPublicUrl(u).data.publicUrl;
 }
+/* An item can have several photos saved as one comma-separated value. */
+function photoList(v) {
+  return String(v || '').split(',').map((x) => x.trim()).filter(Boolean).map(photoUrl).filter(Boolean);
+}
+function photoBox(v, extraClass) {
+  const all = photoList(v);
+  if (!all.length) return 'No photo';
+  return `<img loading="lazy" src="${esc(all[0])}" alt="">${all.length > 1 ? `<span class="photo-count">1 / ${all.length}</span>` : ''}`;
+}
 
 /* ---------- logo ---------- */
 const LOGO_SRC = "assets/share-care/faf-logo-square.png";
@@ -229,8 +242,8 @@ function ask({ title, text, field, placeholder, confirm = 'Confirm', danger, sel
 }
 function lightbox(src) {
   const l = document.createElement('div');
-  l.className = 'lightbox';
-  l.innerHTML = `<img src="${esc(src)}" alt="">`;
+  l.className = 'lightbox' + (String(src).includes('|') ? ' multi' : '');
+  l.innerHTML = String(src).split('|').map((u) => `<img src="${esc(u)}" alt="">`).join('');
   l.onclick = () => l.remove();
   document.body.appendChild(l);
 }
@@ -378,7 +391,7 @@ async function viewItems() {
   const bar = filtersHtml([['pending_review', `To review (${n('pending_review')})`], ['available', `Live (${n('available')})`], ['given', `Given (${n('given')})`], ['rejected', `Rejected (${n('rejected')})`], ['removed', `Removed (${n('removed')})`], ['all', `All (${all.length})`]]);
   if (!list.length) return bar + empty('Nothing here.');
   return bar + `<div class="grid">${list.map((i) => {
-    const pu = photoUrl(i.photo_url);
+    const pu = photoList(i.photo_url).join('|');
     const acts = i.status === 'pending_review'
       ? `<button class="btn btn-ok" data-act="item-approve" data-id="${i.id}">Approve</button><button class="btn btn-no" data-act="item-reject" data-id="${i.id}">Reject</button>`
       : i.status === 'available'
@@ -386,7 +399,7 @@ async function viewItems() {
         : (i.status === 'rejected' || i.status === 'removed')
           ? `<button class="btn btn-soft" data-act="item-approve" data-id="${i.id}">Put back live</button>` : '';
     return `<div class="card">
-      <div class="card-photo" ${pu ? `data-photo="${esc(pu)}"` : ''}>${pu ? `<img loading="lazy" src="${esc(pu)}" alt="">` : 'No photo'}</div>
+      <div class="card-photo" ${pu ? `data-photo="${esc(pu)}"` : ''}>${photoBox(i.photo_url)}</div>
       <div class="card-body">
         <h3>${esc(i.title)}</h3>
         <div class="badges">${badge(i.status)}<span class="badge">${esc(label(i.category))}</span><span class="badge">${esc(label(i.condition))}</span>${i.delivery_available ? '<span class="badge">Delivery offered</span>' : ''}</div>
@@ -407,13 +420,13 @@ async function viewRequests() {
   const bar = filtersHtml([['pending_review', `To review (${n('pending_review')})`], ['open', `Open (${n('open')})`], ['claimed', `Claimed (${n('claimed')})`], ['given', `Given (${n('given')})`], ['rejected', `Rejected (${n('rejected')})`], ['all', `All (${all.length})`]]);
   if (!list.length) return bar + empty('Nothing here.');
   return bar + `<div class="grid">${list.map((r) => {
-    const pu = photoUrl(r.photo_url);
+    const pu = photoList(r.photo_url).join('|');
     const acts = r.status === 'pending_review'
       ? `<button class="btn btn-ok" data-act="req-approve" data-id="${r.id}">Approve</button><button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
       : r.status === 'open' ? `<button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
       : r.status === 'rejected' ? `<button class="btn btn-soft" data-act="req-approve" data-id="${r.id}">Reopen</button>` : '';
     return `<div class="card">
-      ${pu ? `<div class="card-photo" data-photo="${esc(pu)}"><img loading="lazy" src="${esc(pu)}" alt=""></div>` : ''}
+      ${pu ? `<div class="card-photo" data-photo="${esc(pu)}">${photoBox(r.photo_url)}</div>` : ''}
       <div class="card-body">
         <h3>${esc(label(r.category))}</h3>
         <div class="badges">${badge(r.status)}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
