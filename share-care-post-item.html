@@ -278,9 +278,9 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     <div style="width:44px;height:44px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
       <span class="icon" style="width:20px;height:20px;color:#fff;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg></span>
     </div>
-    <h2 style="font-size:16px;margin-bottom:6px;" data-en="Log in to post an item" data-ar="سجّل الدخول لنشر غرض">Log in to post an item</h2>
-    <p style="font-size:13px;color:var(--muted);margin:0 0 18px;" data-en="One account works across every Feed a Friend portal." data-ar="حساب واحد يعمل في جميع منصات فيد أ فريند.">One account works across every Feed a Friend portal.</p>
-    <a href="share-care-login.html?redirect=share-care-post-item.html" style="display:inline-block;background:var(--accent);color:#fff;font-weight:800;font-size:13.5px;padding:13px 26px;border-radius:999px;" data-en="Log In / Register" data-ar="تسجيل الدخول / إنشاء حساب">Log In / Register</a>
+    <h2 id="gateTitle" style="font-size:16px;margin-bottom:6px;" data-en="Log in to post an item" data-ar="سجّل الدخول لنشر غرض">Log in to post an item</h2>
+    <p id="gateText" style="font-size:13px;color:var(--muted);margin:0 0 18px;" data-en="One account works across every Feed a Friend portal." data-ar="حساب واحد يعمل في جميع منصات فيد أ فريند.">One account works across every Feed a Friend portal.</p>
+    <a id="gateBtn" href="share-care-login.html?redirect=share-care-post-item.html" style="display:inline-block;background:var(--accent);color:#fff;font-weight:800;font-size:13.5px;padding:13px 26px;border-radius:999px;" data-en="Log In / Register" data-ar="تسجيل الدخول / إنشاء حساب">Log In / Register</a>
   </div>
 
     <div class="signed-in-bar" id="signedInBar" style="display:none;">
@@ -553,7 +553,17 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { showSignedOutUI(); return; }
     const { data: account, error } = await sb.from('share_care_accounts').select('*').eq('user_id', session.user.id).maybeSingle();
-    if (error || !account) { showSignedOutUI(); return; }
+    if (error) { showSignedOutUI(); return; }
+    if (!account) {
+      // Signed in (e.g. with a Feed a Friend volunteer login) but no Share & Care profile yet: send them to finish setting up, not to log in again.
+      const t = document.getElementById('gateTitle'), x = document.getElementById('gateText'), b = document.getElementById('gateBtn');
+      t.setAttribute('data-en', 'Finish setting up to post'); t.setAttribute('data-ar', 'أكمل إعداد حسابك للنشر');
+      x.setAttribute('data-en', 'You are signed in. Add a few details to start sharing.'); x.setAttribute('data-ar', 'تم تسجيل دخولك. أضف بعض التفاصيل لتبدأ المشاركة.');
+      b.setAttribute('data-en', 'Finish setting up'); b.setAttribute('data-ar', 'إكمال الإعداد');
+      b.setAttribute('href', 'share-care-create-account.html?redirect=share-care-post-item.html');
+      [t, x, b].forEach(el => { el.textContent = currentLang === 'ar' ? el.getAttribute('data-ar') : el.getAttribute('data-en'); });
+      showSignedOutUI(); return;
+    }
     showSignedInUI(account);
     const authLink = document.getElementById('authNavLink');
     const authText = document.getElementById('authNavText');
