@@ -1830,8 +1830,21 @@ function printNameLabels() {
   const learners = rows.map(a => {
     const c = allChildren.find(x => x.id === a.child_id);
     const consent = String(a.photo_consent || c?.media_consent || '').trim().toLowerCase();
-    return { kind:'learner', name: pref(c), cross: consent !== 'yes' };
+    return { kind:'learner', name: pref(c), child: c, cross: consent !== 'yes' };
   }).sort((x,y) => x.name.localeCompare(y.name));
+  // Muhammad/Mohammed-type names, and any duplicate names, get a second name underneath:
+  // the next name in the full name, or the last name if there is no other.
+  const isMuhammad = n => /^m[ou]h+[ao]?m+[ae]?d/i.test(n);
+  const nameCount = {}; learners.forEach(l => { const k = l.name.toLowerCase(); nameCount[k] = (nameCount[k]||0) + 1; });
+  learners.forEach(l => {
+    if(!(isMuhammad(l.name) || nameCount[l.name.toLowerCase()] > 1)) return;
+    const words = String(l.child?.full_name||'').trim().split(/\s+/).filter(Boolean);
+    const rest = words.filter(w => w.toLowerCase() !== l.name.toLowerCase());
+    const i = words.findIndex(w => w.toLowerCase() === l.name.toLowerCase());
+    const next = i >= 0 ? words.slice(i+1).find(w => w.toLowerCase() !== l.name.toLowerCase()) : '';
+    const pick = next || rest[rest.length-1] || '';
+    if(pick) l.sub = pick.charAt(0).toUpperCase() + pick.slice(1).toLowerCase();
+  });
 
   const byFam = {};
   rows.forEach(a => { (byFam[a.family_id] = byFam[a.family_id] || []).push(a); });
@@ -1865,7 +1878,7 @@ function printNameLabels() {
     const strip = parent ? DARK : GREEN;
     const pill = it.kind === 'learner' ? 'LEARNER' : it.kind === 'parent' ? 'PARENT' : 'GUEST';
     const nm = it.name
-      ? `<div class="nm" contenteditable="true" spellcheck="false" style="font-size:${nameSize(it.name)}px">${esc(it.name)}</div>`
+      ? `<div class="nm" contenteditable="true" spellcheck="false" style="font-size:${nameSize(it.name)}px">${esc(it.name)}</div>` + (it.sub ? `<div class="sub" contenteditable="true" spellcheck="false">${esc(it.sub)}</div>` : '')
       : `<div class="nm blank" contenteditable="true" spellcheck="false"></div>`;
     const of = it.of ? `<div class="of" contenteditable="true" spellcheck="false">of ${esc(it.of)}</div>` : '';
     const cross = it.cross ? `<svg class="x" width="24" height="24" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="4" fill="none" stroke="${strip}" stroke-width="1.6"/><path d="M9 9L21 21M21 9L9 21" stroke="${strip}" stroke-width="2.4" stroke-linecap="round"/></svg>` : '';
@@ -1892,6 +1905,7 @@ function printNameLabels() {
     .st img{width:68px;height:54px}
     .bd{flex:1;min-width:0;padding:16px 16px 14px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px}
     .nm{font-weight:600;line-height:1.05;color:#123524;outline:none;white-space:nowrap}
+    .sub{font-size:28px;font-weight:500;line-height:1;color:#123524;margin-top:-4px;outline:none;white-space:nowrap}
     .nm.blank{height:52px;border-bottom:1.5px solid #9fb3a6;min-width:60px}
     .meta{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
     .pill{font-size:13px;font-weight:600;letter-spacing:.14em;padding:4px 14px;border-radius:999px;color:#fff}
