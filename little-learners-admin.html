@@ -1712,6 +1712,7 @@ function renderAttendeesForDay() {
       <button class="btn-teal btn-sm" onclick="copyWhatsAppList()">📋 Copy WhatsApp List</button>
       <button class="btn-teal btn-sm" onclick="exportAttendeesForCalls()">📞 Export for Calls (CSV)</button>
       <button class="btn-teal btn-sm" onclick="printNoPhotoSheet()">🚫📷 No-Photos Sheet (Print / PDF)</button>
+      ${canPrintNameLabels() ? '<button class="btn-teal btn-sm" onclick="printNameLabels()">🏷️ Name Labels (Print)</button>' : ''}
     </div>
 
     <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -1802,6 +1803,107 @@ async function printNoPhotoSheet() {
     <p class="foot">Please do not photograph or film these children, or include them in group shots. Internal use only – do not share.</p></div>
   </body></html>`;
   w.document.open(); w.document.write(html); w.document.close();
+}
+
+// ── NAME LABELS (owner only) ──
+// A4 sticker sheets, 10 labels per page (99.1 x 57 mm, 2 columns x 5 rows): learners first, then one
+// parent/guardian label per family, then 3 blank guest labels. Names are editable in the preview
+// before printing. A cross marks children without photo consent (a sticker goes over it on the day).
+const NAME_LABEL_EMAILS = ['alliyahchouds@gmail.com'];
+function canPrintNameLabels() { return NAME_LABEL_EMAILS.includes((currentUserEmail||'').toLowerCase()); }
+
+function printNameLabels() {
+  if(!canPrintNameLabels()) return;
+  if(!currentAssessDay) { showToast('Open an Assessment Day first'); return; }
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const firstWord = t => String(t||'').replace(/\(.*?\)/g,'').trim().split(/\s+/)[0] || '';
+  const dayRows = allEventAttendees.filter(a => a.event_id === currentAssessDay.id && a.attendance !== 'declined');
+  let rows = dayRows.filter(a => a.invite_status === 'confirmed');
+  const waiting = dayRows.filter(a => a.invite_status !== 'confirmed');
+  if(waiting.length) {
+    const names = waiting.map(a => prefName(allChildren.find(c => c.id === a.child_id))).join(', ');
+    if(confirm(waiting.length + ' invited child(ren) have not responded yet (' + names + ').\n\nAlso make labels for them?\n\nOK = include them, Cancel = confirmed only')) rows = rows.concat(waiting);
+  }
+  if(!rows.length) { showToast('No confirmed children for this day yet'); return; }
+
+  const pref = c => ((c?.preferred_name||'').trim()) || firstWord(c?.full_name) || 'Child';
+  const learners = rows.map(a => {
+    const c = allChildren.find(x => x.id === a.child_id);
+    const consent = String(a.photo_consent || c?.media_consent || '').trim().toLowerCase();
+    return { kind:'learner', name: pref(c), cross: consent !== 'yes' };
+  }).sort((x,y) => x.name.localeCompare(y.name));
+
+  const byFam = {};
+  rows.forEach(a => { (byFam[a.family_id] = byFam[a.family_id] || []).push(a); });
+  const parents = Object.entries(byFam).map(([fid, list]) => {
+    const fam = allFamilies.find(f => f.id === fid) || {};
+    const kids = list.map(a => pref(allChildren.find(c => c.id === a.child_id))).sort();
+    const of = kids.length > 1 ? kids.slice(0,-1).join(', ') + ' & ' + kids[kids.length-1] : (kids[0] || '');
+    const g = (list.map(a => (a.attending_guardian_name||'').replace(/\(.*?\)/g,'').trim()).find(Boolean)) || '';
+    let name = '';
+    if(g) {
+      const lg = g.toLowerCase();
+      if(fam.mother_name && fam.mother_name.trim().toLowerCase() === lg && fam.mother_preferred_name) name = fam.mother_preferred_name;
+      else if(fam.father_name && fam.father_name.trim().toLowerCase() === lg && fam.father_preferred_name) name = fam.father_preferred_name;
+      else name = firstWord(g);
+    } else {
+      const role = fam.primary_contact === 'father' ? 'father' : 'mother';
+      name = (fam[role+'_preferred_name'] || firstWord(fam[role+'_name']) || '').trim();
+    }
+    return { kind:'parent', name, of };
+  }).sort((x,y) => x.name.localeCompare(y.name));
+
+  const items = [...learners, ...parents, {kind:'guest'}, {kind:'guest'}, {kind:'guest'}];
+  while(items.length % 10) items.push({kind:'guest'});
+
+  const logo = location.origin + '/faf-logo-white.png';
+  const nameSize = n => { const l = n.length; return l<=5 ? 58 : l<=6 ? 54 : l<=7 ? 50 : l<=8 ? 46 : 38; };
+  const GREEN='#056839', DARK='#0F3D26';
+  const labelHTML = (it, i) => {
+    const col = i % 2, row = Math.floor(i / 2) % 5;
+    const parent = it.kind !== 'learner';
+    const strip = parent ? DARK : GREEN;
+    const pill = it.kind === 'learner' ? 'LEARNER' : it.kind === 'parent' ? 'PARENT' : 'GUEST';
+    const nm = it.name
+      ? `<div class="nm" contenteditable="true" spellcheck="false" style="font-size:${nameSize(it.name)}px">${esc(it.name)}</div>`
+      : `<div class="nm blank" contenteditable="true" spellcheck="false"></div>`;
+    const of = it.of ? `<div class="of" contenteditable="true" spellcheck="false">of ${esc(it.of)}</div>` : '';
+    const cross = it.cross ? `<svg class="x" width="24" height="24" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="4" fill="none" stroke="${strip}" stroke-width="1.6"/><path d="M9 9L21 21M21 9L9 21" stroke="${strip}" stroke-width="2.4" stroke-linecap="round"/></svg>` : '';
+    return `<div class="lb" style="left:${(4.65 + col*101.6).toFixed(2)}mm;top:${6 + row*57}mm">
+      <div class="st" style="background:${strip}"><img src="${logo}" alt=""></div>
+      <div class="bd">${nm}<div class="meta"><span class="pill" style="background:${strip}">${pill}</span>${of}</div></div>${cross}</div>`;
+  };
+  const pages = [];
+  for(let p = 0; p < items.length; p += 10) {
+    pages.push(`<div class="sheet">${items.slice(p, p+10).map((it, i) => labelHTML(it, i)).join('')}</div>`);
+  }
+
+  const w = window.open('', '_blank');
+  if(!w) { showToast('Pop-up blocked — allow pop-ups for this site and try again'); return; }
+  w.document.open();
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Name labels</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet"><style>
+    *{box-sizing:border-box} body{margin:0;background:#dfe5e1;font-family:'Fredoka',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .bar{background:#fff;padding:10px 14px;text-align:center;font:14px Arial,sans-serif;color:#333;position:sticky;top:0;z-index:5;border-bottom:1px solid #ccc}
+    .bar button{font-size:14px;padding:8px 16px;background:#056839;color:#fff;border:0;border-radius:6px;cursor:pointer;margin-right:10px}
+    .sheet{position:relative;width:210mm;height:297mm;margin:12px auto;background:#fff;overflow:hidden;page-break-after:always;break-after:page}
+    .lb{position:absolute;width:99.1mm;height:57mm;display:flex;overflow:hidden;background:#fff}
+    .st{width:100px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+    .st img{width:68px;height:54px}
+    .bd{flex:1;min-width:0;padding:16px 16px 14px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+    .nm{font-weight:600;line-height:1.05;color:#123524;outline:none;white-space:nowrap}
+    .nm.blank{height:52px;border-bottom:1.5px solid #9fb3a6;min-width:60px}
+    .meta{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+    .pill{font-size:13px;font-weight:600;letter-spacing:.14em;padding:4px 14px;border-radius:999px;color:#fff}
+    .of{font-size:15px;font-weight:500;color:#1d2b23;outline:none}
+    .x{position:absolute;right:12px;bottom:11px}
+    @page{size:A4;margin:0}
+    @media print{body{background:#fff}.bar{display:none}.sheet{margin:0}}
+  </style></head><body>
+  <div class="bar"><button onclick="window.print()">Print / Save as PDF</button>${items.length/10} sheet(s) · A4 labels 99.1 × 57 mm, 10 per page · click any name to edit it · print at 100% / "Actual size"</div>
+  ${pages.join('')}
+  </body></html>`);
+  w.document.close();
 }
 
 // Remove children who haven't responded from this day. The child goes back to the
