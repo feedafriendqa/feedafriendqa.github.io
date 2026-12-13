@@ -337,8 +337,8 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
     </div>
     <div class="field-group">
       <label data-en="Describe it specifically" data-ar="صفه بالتحديد">Describe it specifically</label>
-      <textarea class="request-textarea" id="requestDescription" data-en-placeholder="e.g. Baby clothes, size 6-12 months, for a boy" data-ar-placeholder="مثال: ملابس أطفال، مقاس 6-12 شهراً، لولد" placeholder="e.g. Baby clothes, size 6-12 months, for a boy"></textarea>
-      <span class="request-hint" data-en="Keep it to one specific type of item, not a general list — this helps givers know exactly if they can help." data-ar="اجعله نوعاً واحداً محدداً من الأغراض، وليس قائمة عامة — هذا يساعد المانحين على معرفة ما إذا كان بإمكانهم المساعدة بالتحديد.">Keep it to one specific type of item, not a general list — this helps givers know exactly if they can help.</span>
+      <textarea class="request-textarea" id="requestDescription" maxlength="120" data-en-placeholder="e.g. Baby clothes, size 6-12 months, for a boy" data-ar-placeholder="مثال: ملابس أطفال، مقاس 6-12 شهراً، لولد" placeholder="e.g. Baby clothes, size 6-12 months, for a boy"></textarea>
+      <span class="request-hint" data-en="One type of item only, for example baby clothes. Please do not list different things. You can make a new request for each one." data-ar="نوع واحد من الأغراض فقط، مثل ملابس الأطفال. من فضلك لا تكتب أشياء مختلفة. يمكنك إنشاء طلب جديد لكل غرض." >One type of item only, for example baby clothes. Please do not list different things. You can make a new request for each one.</span>
     </div>
     <div class="field-group">
       <label data-en="Photo (optional)" data-ar="صورة (اختياري)">Photo (optional)</label>
@@ -638,6 +638,16 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
     }
     if (!selectedCategory || !description){
       errEl.textContent = currentLang === 'ar' ? 'يرجى اختيار فئة وكتابة وصف.' : 'Please select a category and write a description.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    // One request = one type of item (e.g. baby clothes), not a list of different things
+    const looksLikeList = /(\s(and|plus|also|or)\s|&|\+|;|\n|\s\/\s|\sو\s)/i.test(description) || (description.match(/[,،]/g) || []).length > 2;
+    if (looksLikeList){
+      errEl.textContent = currentLang === 'ar'
+        ? 'من فضلك اطلب نوعاً واحداً من الأغراض في كل طلب، مثل ملابس الأطفال. يمكنك إنشاء طلب جديد لكل غرض آخر.'
+        : 'Please ask for one type of item per request, like baby clothes. You can make a new request for anything else.';
       errEl.style.display = 'block';
       return;
     }
