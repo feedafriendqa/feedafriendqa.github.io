@@ -244,6 +244,10 @@ function ask({ title, text, field, placeholder, confirm = 'Confirm', danger, sel
     o.querySelector('#m-in')?.focus();
   });
 }
+function suspUntil(v) {
+  if (!v || !(new Date(v) > new Date())) return '';
+  return new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 function lightbox(src) {
   const l = document.createElement('div');
   l.className = 'lightbox' + (String(src).includes('|') ? ' multi' : '');
@@ -429,16 +433,16 @@ async function viewItems() {
   return bar + `<div class="grid">${list.map((i) => {
     const pu = photoList(i.photo_url).join('|');
     const acts = i.status === 'pending_review'
-      ? `<button class="btn btn-ok" data-act="item-approve" data-id="${i.id}">Approve</button><button class="btn btn-no" data-act="item-reject" data-id="${i.id}">Reject</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
+      ? `<button class="btn btn-ok" data-act="item-approve" data-id="${i.id}" data-susp="${suspUntil(i.poster_suspended_until)}">Approve</button><button class="btn btn-no" data-act="item-reject" data-id="${i.id}">Reject</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
       : i.status === 'available'
         ? `<button class="btn btn-no" data-act="item-remove" data-id="${i.id}">Remove from site</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
         : (i.status === 'rejected' || i.status === 'removed')
-          ? `<button class="btn btn-soft" data-act="item-approve" data-id="${i.id}">Put back live</button>` : '';
+          ? `<button class="btn btn-soft" data-act="item-approve" data-id="${i.id}" data-susp="${suspUntil(i.poster_suspended_until)}">Put back live</button>` : '';
     return `<div class="card">
       <div class="card-photo" ${pu ? `data-photo="${esc(pu)}"` : ''}>${photoBox(i.photo_url)}</div>
       <div class="card-body">
         <h3>${esc(i.title)}</h3>
-        <div class="badges">${badge(i.status)}<span class="badge">${esc(label(i.category))}</span><span class="badge">${esc(label(i.condition))}</span>${i.delivery_available ? '<span class="badge">Delivery offered</span>' : ''}</div>
+        <div class="badges">${badge(i.status)}${suspUntil(i.poster_suspended_until) ? `<span class="badge b-removed">Poster suspended until ${suspUntil(i.poster_suspended_until)}</span>` : ''}<span class="badge">${esc(label(i.category))}</span><span class="badge">${esc(label(i.condition))}</span>${i.delivery_available ? '<span class="badge">Delivery offered</span>' : ''}</div>
         <p class="desc">${esc(i.description)}</p>
         <div class="meta"><b>${esc(i.poster_name || 'Unknown poster')}</b>${i.poster_phone ? ' · ' + waLink(i.poster_phone) : ''}${i.poster_email ? '<br>' + esc(i.poster_email) : ''}<br>${esc(i.location || i.poster_location || '')}<br>Posted ${fmt(i.created_at)}${i.interest_count ? ` · ${i.interest_count} interested` : ''}</div>
         ${i.rejection_reason ? `<div class="reason">Reason: ${esc(i.rejection_reason)}</div>` : ''}
@@ -459,14 +463,14 @@ async function viewRequests() {
   return bar + `<div class="grid">${list.map((r) => {
     const pu = photoList(r.photo_url).join('|');
     const acts = r.status === 'pending_review'
-      ? `<button class="btn btn-ok" data-act="req-approve" data-id="${r.id}">Approve</button><button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
+      ? `<button class="btn btn-ok" data-act="req-approve" data-id="${r.id}" data-susp="${suspUntil(r.requester_suspended_until)}">Approve</button><button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
       : r.status === 'open' ? `<button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
-      : r.status === 'rejected' ? `<button class="btn btn-soft" data-act="req-approve" data-id="${r.id}">Reopen</button>` : '';
+      : r.status === 'rejected' ? `<button class="btn btn-soft" data-act="req-approve" data-id="${r.id}" data-susp="${suspUntil(r.requester_suspended_until)}">Reopen</button>` : '';
     return `<div class="card">
       ${pu ? `<div class="card-photo" data-photo="${esc(pu)}">${photoBox(r.photo_url)}</div>` : ''}
       <div class="card-body">
         <h3>${esc(label(r.category))}</h3>
-        <div class="badges">${badge(r.status)}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
+        <div class="badges">${badge(r.status)}${suspUntil(r.requester_suspended_until) ? `<span class="badge b-removed">Member suspended until ${suspUntil(r.requester_suspended_until)}</span>` : ''}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
         <p class="desc">${esc(r.description)}</p>
         <div class="meta"><b>${esc(r.requester_name || 'Unknown')}</b>${r.requester_phone ? ' · ' + waLink(r.requester_phone) : ''}${r.requester_email ? '<br>' + esc(r.requester_email) : ''}<br>Requested ${fmt(r.created_at)}${r.claimer_name ? `<br>Claimed by <b>${esc(r.claimer_name)}</b> ${fmt(r.claimed_at)}` : ''}</div>
         ${r.rejection_reason ? `<div class="reason">Reason: ${esc(r.rejection_reason)}</div>` : ''}
@@ -577,6 +581,10 @@ async function viewTeam() {
 /* ---------- actions ---------- */
 async function handleAct(btn) {
   const a = btn.dataset.act, id = btn.dataset.id, user = btn.dataset.user;
+  if ((a === 'item-approve' || a === 'req-approve') && btn.dataset.susp) {
+    await ask({ title: 'Cannot approve: member is suspended', text: 'This member is suspended until ' + btn.dataset.susp + ', so this ' + (a === 'item-approve' ? 'item' : 'request') + ' cannot go live. Lift the suspension in Members first, or reject it.', confirm: 'OK' });
+    return;
+  }
   btn.disabled = true;
   try {
     if (a === 'item-approve') { await rpc('sc_admin_review_item', { p_id: id, p_decision: 'approve' }); toast('Item is live'); }
