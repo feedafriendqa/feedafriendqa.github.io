@@ -104,7 +104,6 @@ header{display:flex;align-items:center;justify-content:space-between;padding:16p
   .item-giver{font-size:12.5px;}
   .item-meta{font-size:11.5px;}
   .item-info{padding:14px 15px 16px;}
-  #requestsGrid{max-width:1180px!important;padding:0 32px!important;}
 }
 
 .empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
@@ -245,7 +244,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 </div>
 
 <div class="items-grid" id="itemsGrid"></div>
-<div id="requestsGrid" style="display:none;max-width:720px;margin:0 auto;padding:0 20px;"></div>
+<div class="items-grid" id="requestsGrid" style="display:none;"></div>
 
 <div class="empty-state" id="emptyState" style="display:none;">
   <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
@@ -428,7 +427,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     const itemsGrid = document.getElementById('itemsGrid');
     const requestsGrid = document.getElementById('requestsGrid');
     itemsGrid.style.display = activeTab === 'items' ? 'grid' : 'none';
-    requestsGrid.style.display = activeTab === 'requests' ? 'block' : 'none';
+    requestsGrid.style.display = activeTab === 'requests' ? 'grid' : 'none';
     if (activeTab === 'requests') {
       renderRequestCards();
     } else {
@@ -535,17 +534,23 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
     filtered.forEach(req => {
       const meta = CATEGORY_META[req.category] || CATEGORY_META.other;
       const card = document.createElement('div');
-      card.className = 'request-browse-card';
-      const photoInner = req.photo_url
-        ? `<img src="${req.photo_url}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;margin-bottom:12px;display:block;">`
-        : '';
+      card.className = 'item-card';
+      const firstPhoto = req.photo_url ? req.photo_url.split(',')[0].trim() : null;
+      const photoInner = firstPhoto
+        ? `<img src="${firstPhoto}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;">`
+        : `<span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${meta.icon}</svg></span>`;
+      const headline = req.title || (currentLang === 'ar' ? meta.ar : meta.en);
       card.innerHTML = `
-        ${photoInner}
-        <span class="request-browse-cat">${currentLang === 'ar' ? meta.ar : meta.en}</span>
-        ${req.title ? `<div class="request-browse-title" style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:19px;line-height:1.25;color:#0B5A24;margin:4px 0 6px;">${escHtml(req.title)}</div>` : ''}
-        <div class="request-browse-desc">${req.description}</div>
-        <div class="request-browse-meta">${timeAgo(req.created_at)}</div>
-        <button type="button" class="request-claim-btn" data-request-id="${req.id}" data-en="Claim &amp; Chat" data-ar="اطلب المطابقة وابدأ المحادثة">${currentLang === 'ar' ? 'اطلب المطابقة وابدأ المحادثة' : 'Claim & Chat'}</button>
+        <div class="item-photo" style="background:${meta.color2};">
+          <span class="item-badge" style="background:${meta.color2};">${currentLang === 'ar' ? meta.ar : meta.en}</span>
+          ${photoInner}
+        </div>
+        <div class="item-info">
+          <div class="item-title">${escHtml(headline)}</div>
+          <div class="request-browse-desc" style="font-size:12px;line-height:1.4;color:#5d655e;margin:0 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escHtml(req.description)}</div>
+          <div class="item-meta"><span>${currentLang === 'ar' ? 'مطلوب' : 'Requested'}</span><span>${timeAgo(req.created_at)}</span></div>
+          <button type="button" class="request-claim-btn" style="margin-top:10px;padding:9px;font-size:12px;" data-request-id="${req.id}" data-en="Claim &amp; Chat" data-ar="اطلب المطابقة وابدأ المحادثة">${currentLang === 'ar' ? 'اطلب المطابقة وابدأ المحادثة' : 'Claim & Chat'}</button>
+        </div>
       `;
       grid.appendChild(card);
     });
