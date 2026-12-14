@@ -185,6 +185,11 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 .msg-bubble.received{align-self:flex-start;background:var(--panel);color:var(--charcoal);border-bottom-left-radius:4px;}
 .msg-time{font-size:10px;opacity:.7;margin-top:3px;}
 .chat-empty{text-align:center;color:var(--muted);font-size:12.5px;padding:20px;}
+.qr-bar{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none;}
+.qr-bar::-webkit-scrollbar{display:none;}
+.qr-chip{flex:0 0 auto;max-width:78%;background:#fff;color:#0B5A24;border:1.5px solid #CFE3D3;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:normal;text-align:start;line-height:1.3;}
+.qr-chip:active{background:#E7F3EB;}
+.qr-chip[disabled]{opacity:.5;}
 .chat-suggest{display:flex;flex-direction:column;gap:8px;padding:2px 6px 14px;}
 .chat-suggest-label{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;text-align:center;margin-top:4px;}
 .chat-suggest button{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 13px;font:inherit;font-size:12.5px;font-weight:700;color:var(--charcoal,#222);text-align:start;cursor:pointer;}
@@ -405,6 +410,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
         <div class="addr-row"><button type="button" class="addr-send" id="addrSendNew" style="padding:10px 18px;border:none;border-radius:999px;font-weight:800;">Send</button></div>
       </div>
     </div>
+    <div class="qr-bar" id="quickReplies" aria-label="Quick replies"></div>
     <div class="chat-input-row">
       <button type="button" class="addr-btn" id="addrBtn" aria-label="Share a location"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="3"/></svg></span></button>
       <input type="text" id="chatInput" data-en-placeholder="Type a message..." data-ar-placeholder="اكتب رسالة..." placeholder="Type a message...">
@@ -659,27 +665,72 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
         return `<div class="chat-match-note"><div class="chat-match-title">${giver ? '🤝' : '🎉'} ${escapeHtml(txt)}</div><div class="chat-match-tip">${escapeHtml(tip)}</div></div>`;
   }
 
+  // ===== Quick replies: tap to send, in both languages when the two people speak different ones =====
+  let lastMessages = [];
+  const QR = {
+    open_giver: [
+      ["Hi! I've chosen you for this item. What area are you in?", 'مرحباً! اخترتك لهذا الغرض. في أي منطقة أنت؟'],
+      ['Pickup works best for me. What day and time suits you?', 'الاستلام هو الأنسب لي. أي يوم ووقت يناسبك؟'],
+      ['Happy to arrange it here or on WhatsApp, whichever you prefer.', 'يسعدني الترتيب هنا أو عبر واتساب، كما تفضل.']
+    ],
+    open_receiver: [
+      ['Thank you so much! When and where can I collect it?', 'شكراً جزيلاً! متى وأين يمكنني الاستلام؟'],
+      ['Hi! What day and time suits you for pickup?', 'مرحباً! أي يوم ووقت يناسبك للاستلام؟'],
+      ['Could you let me know the pickup area, please?', 'هل يمكنك إخباري بمنطقة الاستلام من فضلك؟']
+    ],
+    answer: [
+      ['Yes, that works for me.', 'نعم، هذا يناسبني.'],
+      ["Sorry, that doesn't work for me. Can we try another time?", 'عذراً، هذا لا يناسبني. هل يمكننا اختيار وقت آخر؟'],
+      ['Yes, it is still available.', 'نعم، لا يزال متاحاً.'],
+      ["I don't know yet. I will tell you soon.", 'لا أعرف بعد. سأخبرك قريباً.'],
+      ['Thank you!', 'شكراً لك!']
+    ],
+    general: [
+      ['Thank you!', 'شكراً لك!'],
+      ["I'm on my way.", 'أنا في الطريق.'],
+      ["I've arrived.", 'لقد وصلت.'],
+      ['Could we change the time, please?', 'هل يمكننا تغيير الوقت من فضلك؟'],
+      ['Could you share the location, please?', 'هل يمكنك مشاركة الموقع من فضلك؟'],
+      ['Can we continue on WhatsApp?', 'هل يمكننا المتابعة عبر واتساب؟'],
+      ['There is no rush, please take your time.', 'لا داعي للعجلة.']
+    ]
+  };
+  function quickSet(messages){
+    const real = (messages || []).filter(m => !m.system_kind);
+    if (!real.length) return (activeConvo && activeConvo.is_poster) ? QR.open_giver : QR.open_receiver;
+    const last = real[real.length - 1];
+    if (last.sender_user_id !== currentUserId && /[?؟]/.test(last.body || '')) return QR.answer;
+    return QR.general;
+  }
+  function renderQuickReplies(messages){
+    const bar = document.getElementById('quickReplies');
+    if (!bar) return;
+    const set = quickSet(messages);
+    const ar = currentLang === 'ar';
+    bar.innerHTML = set.map((q, i) => `<button type="button" class="qr-chip" data-qr="${i}">${escapeHtml(ar ? q[1] : q[0])}</button>`).join('');
+    bar.querySelectorAll('.qr-chip').forEach(btn => btn.addEventListener('click', async () => {
+      const q = set[+btn.getAttribute('data-qr')];
+      const mine = currentUserLanguage === 'ar' ? 'ar' : 'en';
+      const theirs = otherLang();
+      const t = (lang) => lang === 'ar' ? q[1] : q[0];
+      // Same language: one line. Different languages: their language first, then yours underneath.
+      const body = mine === theirs ? t(mine) : t(theirs) + '\n' + t(mine);
+      bar.querySelectorAll('.qr-chip').forEach(b => b.disabled = true);
+      await sendRaw(body);
+    }));
+  }
+
   function renderMessages(messages){
+    lastMessages = messages;
+    renderQuickReplies(messages);
     const container = document.getElementById('chatMessages');
     const hasSystemNote = messages.some(m => m.system_kind === 'matched');
     if (messages.filter(m => !m.system_kind).length === 0){
       const ar = currentLang === 'ar';
-      const giver = !!(activeConvo && activeConvo.is_poster);
-      const ideas = giver
-        ? (ar ? ['مرحباً! اخترتك لهذا الغرض — في أي منطقة أنت؟', 'الاستلام هو الأنسب لي — أي يوم ووقت يناسبك؟', 'يسعدني الترتيب هنا أو عبر واتساب، أيهما تفضّل.']
-              : ["Hi! I've chosen you for this item — what area are you in?", 'Pickup works best for me — what day and time suits you?', "Happy to arrange it here or on WhatsApp, whichever you prefer."])
-        : (ar ? ['شكراً جزيلاً! متى وأين يمكنني الاستلام؟', 'مرحباً! أي يوم ووقت يناسبك للاستلام؟', 'هل يمكنك إخباري بمنطقة الاستلام من فضلك؟']
-              : ['Thank you so much! When and where can I collect it?', 'Hi! What day and time suits you for pickup?', 'Could you let me know the pickup area, please?']);
       const tip = ar ? 'نصيحة: اتفقا على مكان عام للتسليم، وأبقيا عنوانكما الدقيق خاصاً حتى تطمئنا.'
                      : 'Tip: agree a public meeting spot, and keep your exact address private until you feel comfortable.';
       container.innerHTML = (hasSystemNote ? matchNoteHtml() : `<div class="chat-empty">${ar ? 'لا توجد رسائل بعد. ابدأ بمرحباً!' : 'No messages yet. Say hello!'}</div>`) + `
-        <div class="chat-suggest"><div class="chat-suggest-label">${ar ? 'اقتراحات — اضغط لإضافتها' : 'Quick replies — tap to use'}</div>${ideas.map(t => `<button type="button" data-idea="${escapeHtml(t).replace(/"/g, '&quot;')}">${escapeHtml(t)}</button>`).join('')}</div>
         ${hasSystemNote ? '' : `<div class="chat-tip">${tip}</div>`}`;
-      container.querySelectorAll('[data-idea]').forEach(b => b.addEventListener('click', () => {
-        const input = document.getElementById('chatInput');
-        input.value = b.getAttribute('data-idea');
-        input.focus();
-      }));
       return;
     }
     const hasUserMsg = messages.some(m => !m.system_kind);
@@ -1138,6 +1189,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       const text = lang === 'ar' ? el.getAttribute('data-ar') : el.getAttribute('data-en');
       if (text !== null) el.textContent = text;
     });
+    renderQuickReplies(lastMessages);
     const chatInput = document.getElementById('chatInput');
     chatInput.placeholder = lang === 'ar' ? chatInput.getAttribute('data-ar-placeholder') : chatInput.getAttribute('data-en-placeholder');
     const toggleBtn = document.getElementById('langToggleBtn');
