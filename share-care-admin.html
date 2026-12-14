@@ -294,7 +294,7 @@ sb.auth.onAuthStateChange((ev) => {
 
 /* ---------- app state ---------- */
 let me = null, counts = {}, tab = 'items';
-const flt = { items: 'pending_review', requests: 'pending_review', receivers: 'unverified', reports: 'pending', ratings: 'all' };
+const flt = { items: 'pending_review', requests: 'pending_review', receivers: 'unverified', reports: 'pending', flags: 'new', ratings: 'all' };
 let memberQuery = '';
 
 const TABS = () => [
@@ -302,6 +302,7 @@ const TABS = () => [
   ['requests', 'Requests', counts.requests_pending],
   ['receivers', 'Receivers', counts.receivers_unverified],
   ['reports', 'No-shows', counts.reports_pending],
+  ['flags', 'Flagged', counts.flags_new],
   ['ratings', 'Ratings'],
   ['members', 'Members'],
   ['activity', 'Activity'],
@@ -331,6 +332,7 @@ async function enter() {
 
 async function refreshCounts() {
   try { counts = await rpc('sc_admin_dashboard'); } catch (e) { counts = {}; }
+  try { counts.flags_new = (await rpc('sc_admin_list_flags', { p_status: 'new' })).length; } catch (e) { counts.flags_new = 0; }
   const c = counts, card = (cls, n, l, t) => `<button class="stat-card ${cls}" data-go="${t}"><div class="n">${n ?? '–'}</div><div class="l">${l}</div></button>`;
   $('stats').innerHTML =
     card('sc-items', c.items_pending, 'Items to review', 'items') +
@@ -381,6 +383,7 @@ async function render() {
     else if (tab === 'requests') el.innerHTML = await viewRequests();
     else if (tab === 'receivers') el.innerHTML = await viewReceivers();
     else if (tab === 'reports') el.innerHTML = await viewReports();
+    else if (tab === 'flags') el.innerHTML = await viewFlags();
     else if (tab === 'ratings') el.innerHTML = await viewRatings();
     else if (tab === 'members') { el.innerHTML = await viewMembers(); bindSearch(); }
     else if (tab === 'activity') el.innerHTML = await viewActivity();
@@ -536,6 +539,24 @@ async function viewReports() {
   </div></div>`).join('');
 }
 
+async function viewFlags() {
+  const f = flt.flags;
+  const all = await rpc('sc_admin_list_flags', { p_status: null });
+  const list = f === 'all' ? all : all.filter((r) => r.status === f);
+  const n = (st) => all.filter((r) => r.status === st).length;
+  const bar = filtersHtml([['new', `New (${n('new')})`], ['reviewed', 'Reviewed'], ['dismissed', 'Dismissed'], ['all', `All (${all.length})`]]);
+  if (!list.length) return bar + empty('No reports about listings.');
+  const live = (r) => (r.target_type === 'item' && r.target_status === 'available') || (r.target_type === 'request' && r.target_status === 'open');
+  return bar + list.map((r) => `<div class="row-card"><div class="info">
+    <b>${esc(r.target_label || 'Removed')}</b> <span class="badge">${esc(r.target_type)}</span>${r.target_status ? ' ' + badge(r.target_status) : ''} ${badge(r.status === 'new' ? 'pending' : r.status)}
+    <div class="meta">Reason: <b>${esc(r.reason)}</b><br>${r.details ? esc(r.details) + '<br>' : ''}Reported by ${esc(r.reporter_name || 'Unknown')} · ${fmt(r.created_at)}</div>
+  </div><div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${live(r) && r.target_type === 'item' ? `<button class="btn btn-no" data-act="item-remove" data-id="${r.target_id}">Remove listing</button>` : ''}
+    ${live(r) && r.target_type === 'request' ? `<button class="btn btn-no" data-act="req-reject" data-id="${r.target_id}">Reject request</button>` : ''}
+    ${r.status === 'new' ? `<button class="btn btn-ok" data-act="flag-reviewed" data-id="${r.id}">Mark reviewed</button><button class="btn btn-soft" data-act="flag-dismissed" data-id="${r.id}">Dismiss</button>` : `<button class="btn btn-soft" data-act="flag-new" data-id="${r.id}">Reopen</button>`}
+  </div></div>`).join('');
+}
+
 async function viewRatings() {
   const all = await rpc('sc_admin_list_ratings');
   if (!all.length) return empty('No ratings yet.');
@@ -615,6 +636,7 @@ async function handleAct(btn) {
       if (!r) return (btn.disabled = false);
       await rpc('sc_admin_review_request', { p_id: id, p_decision: 'reject', p_reason: r.text }); toast('Request rejected');
     }
+    else if (a.startsWith('flag-')) { await rpc('sc_admin_resolve_flag', { p_id: id, p_status: a.slice(5) }); toast('Report ' + a.slice(5)); }
     else if (a === 'rec-verify') { await rpc('sc_admin_set_receiver', { p_id: id, p_verified: true }); toast('Receiver verified'); }
     else if (a === 'rec-unverify') { await rpc('sc_admin_set_receiver', { p_id: id, p_verified: false }); toast('Verification removed'); }
     else if (a === 'rec-status') {

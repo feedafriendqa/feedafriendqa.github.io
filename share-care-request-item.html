@@ -402,6 +402,7 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
   let canSubmit = true;
   let hasReceiverProfile = false;
   let requestPhotoUrl = null;
+  const editId = new URLSearchParams(location.search).get('edit');
 
   const CATEGORIES = [
     {v:'baby', en:'Baby &amp; Kids', ar:'أطفال ورضّع'},
@@ -567,7 +568,7 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
 
   function renderCategoryGrid(){
     const grid = document.getElementById('catSelectGrid');
-    grid.innerHTML = CATEGORIES.map(c => `<div class="cat-select-chip" data-cat="${c.v}">${currentLang === 'ar' ? c.ar : c.en}</div>`).join('');
+    grid.innerHTML = CATEGORIES.map(c => `<div class="cat-select-chip${c.v === selectedCategory ? ' selected' : ''}" data-cat="${c.v}">${currentLang === 'ar' ? c.ar : c.en}</div>`).join('');
     grid.querySelectorAll('.cat-select-chip').forEach(chip => {
       chip.addEventListener('click', () => {
         grid.querySelectorAll('.cat-select-chip').forEach(c => c.classList.remove('selected'));
@@ -601,7 +602,53 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
       document.getElementById('requestFormCard').style.display = 'none';
     }
 
+    if (editId){
+      await startEditMode();
+      return;
+    }
     await loadUsage();
+  }
+
+  async function startEditMode(){
+    const { data: r, error } = await sb.from('share_care_requests')
+      .select('id, category, title, description, photo_url, status, requester_user_id').eq('id', editId).maybeSingle();
+    const formCard = document.getElementById('requestFormCard');
+    const errEl = document.getElementById('formError');
+    document.getElementById('usageCard').style.display = 'none';
+    document.getElementById('noReceiverCard').style.display = 'none';
+    if (error || !r || r.requester_user_id !== currentUserId || !['pending_review','open','rejected'].includes(r.status)){
+      formCard.style.display = 'none';
+      const note = document.getElementById('signedOutNote');
+      note.querySelector('p').setAttribute('data-en', 'This request can no longer be edited.');
+      note.querySelector('p').setAttribute('data-ar', 'لا يمكن تعديل هذا الطلب بعد الآن.');
+      note.querySelector('a').setAttribute('href', 'share-care-my-account.html');
+      note.querySelector('a').setAttribute('data-en', 'Back to my account');
+      note.querySelector('a').setAttribute('data-ar', 'العودة إلى حسابي');
+      note.style.display = 'block';
+      document.getElementById('requestPageContent').style.display = 'none';
+      setLang(currentLang);
+      return;
+    }
+    canSubmit = true;
+    formCard.style.display = 'block';
+    selectedCategory = r.category;
+    document.getElementById('requestTitle').value = r.title || '';
+    document.getElementById('requestDescription').value = r.description || '';
+    if (r.photo_url){
+      requestPhotoUrl = r.photo_url;
+      requestPhotoImg.src = r.photo_url;
+      requestPhotoThumb.style.display = 'block';
+      requestPhotoZone.style.display = 'none';
+    }
+    // wording for edit mode
+    const setTxt = (el, en, ar) => { el.setAttribute('data-en', en); el.setAttribute('data-ar', ar); };
+    setTxt(document.querySelector('.req-intro h1'), 'Edit your request', 'عدّل طلبك');
+    setTxt(document.querySelector('.req-intro p'), 'Change anything you like. We will check it again before it goes live.', 'غيّر ما تشاء. سنراجعه مرة أخرى قبل نشره.');
+    setTxt(document.getElementById('submitRequestBtn'), 'Save changes', 'احفظ التعديلات');
+    setTxt(document.querySelector('#requestDoneModal h2'), 'Changes saved!', 'تم حفظ التعديلات!');
+    setTxt(document.querySelector('#requestDoneModal p'), 'Thank you. Our team will check your request again, then it will be shared with the community.', 'شكراً لك. سيراجع فريقنا طلبك مرة أخرى، ثم تتم مشاركته مع المجتمع.');
+    document.getElementById('submitRequestBtn').disabled = false;
+    setLang(currentLang);
   }
 
   async function loadUsage(){
@@ -670,6 +717,19 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
 
     const btn = document.getElementById('submitRequestBtn');
     btn.disabled = true;
+    if (editId){
+      const { error: eErr } = await sb.rpc('sc_edit_request', {
+        p_id: editId, p_category: selectedCategory, p_title: title, p_description: description, p_photo_url: requestPhotoUrl
+      });
+      btn.disabled = false;
+      if (eErr){
+        errEl.textContent = eErr.message;
+        errEl.style.display = 'block';
+        return;
+      }
+      showRequestDone();
+      return;
+    }
     const { error } = await sb.from('share_care_requests').insert({
       requester_user_id: currentUserId,
       category: selectedCategory,

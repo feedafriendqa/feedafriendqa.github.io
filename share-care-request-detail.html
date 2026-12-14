@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Request | Share &amp; Care</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Nunito+Sans:wght@400;500;600;700&family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --accent:#717EC4; --accent-dark:#454E78; --green:#08752F; --green-dark:#065923;
+  --charcoal:#2B2F2C; --muted:#6B7570; --line:#EBEAE3; --panel:#F3F5F0; --paper:#FFFFFF;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--paper);color:var(--charcoal);font-family:'Nunito Sans',sans-serif;-webkit-font-smoothing:antialiased;}
+h1,h2,h3{font-family:'Plus Jakarta Sans';margin:0;font-weight:800;letter-spacing:-0.01em;}
+a{text-decoration:none;color:inherit;}
+button,input{font-family:'Nunito Sans';}
+svg{display:block;}
+.icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.icon svg{width:100%;height:100%;}
+.max{max-width:720px;margin:0 auto;padding:0 20px;}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:#fff;border-bottom:1px solid var(--line);position:relative;}
+.tb-logo img{height:34px;width:auto;}
+.header-right{display:flex;align-items:center;gap:10px;}
+.menu-btn{width:36px;height:36px;border-radius:50%;background:var(--green);border:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.menu-btn .icon{width:16px;height:16px;color:#fff;}
+.nav-menu{position:absolute;top:60px;right:20px;z-index:10;background:#fff;border:1px solid var(--line);border-radius:16px;
+  padding:8px;min-width:200px;display:none;flex-direction:column;box-shadow:0 14px 40px rgba(20,30,15,.14);}
+.nav-menu.open{display:flex;}
+.nav-menu a{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:10px;font-size:13.5px;font-weight:700;color:var(--charcoal);}
+.nav-menu a:hover{background:var(--panel);}
+.nav-menu a .icon{width:16px;height:16px;color:var(--accent-dark);}
+.nav-menu hr{border:none;border-top:1px solid var(--line);margin:6px 4px;}
+.lang-pill{appearance:none;border:1px solid var(--green);background:#fff;color:var(--green);font-weight:700;font-size:12px;
+  padding:7px 15px;border-radius:999px;font-family:Cairo,'Nunito Sans',sans-serif;}
+
+.page-head{padding:20px 20px 6px;max-width:720px;margin:0 auto;}
+.page-head h1{font-size:21px;}
+.page-head p{font-size:12.5px;color:var(--muted);margin:6px 0 0;}
+.badge-legend{display:flex;gap:11px;align-items:flex-start;background:#E7F3EB;border-radius:14px;padding:13px 15px;margin:12px 20px 20px;max-width:720px;margin-left:auto;margin-right:auto;}
+.receiver-cta{display:flex;gap:12px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 20px 16px;max-width:720px;margin-left:auto;margin-right:auto;}
+.receiver-cta .icon-wrap{width:34px;height:34px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;}
+.receiver-cta .icon-wrap .icon{width:16px;height:16px;}
+.receiver-cta .cta-text{flex:1;min-width:0;font-size:12.5px;color:var(--muted);font-weight:600;}
+.receiver-cta .cta-text b{color:var(--charcoal);display:block;font-size:13.5px;margin-bottom:2px;}
+.receiver-cta a{flex-shrink:0;background:var(--accent);color:#fff;font-weight:800;font-size:12px;padding:9px 14px;border-radius:999px;white-space:nowrap;}
+.badge-legend .icon-wrap{width:26px;height:26px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;}
+.badge-legend .icon-wrap .icon{width:13px;height:13px;}
+.badge-legend p{flex:1;min-width:0;font-size:12px;color:var(--green-dark);line-height:1.5;margin:0;}
+.badge-legend b{color:var(--green-dark);}
+
+.signed-out-note{margin:30px auto;max-width:720px;padding:0 20px;text-align:center;}
+.signed-out-note p{font-size:13.5px;color:var(--muted);margin-bottom:14px;}
+.signed-out-note a{display:inline-block;background:var(--green);color:#fff;font-weight:800;font-size:13.5px;padding:12px 22px;border-radius:999px;}
+
+.empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
+.empty-state .icon{width:38px;height:38px;color:#C7CFC7;margin:0 auto 12px;}
+.empty-state p{font-size:13.5px;margin:0;}
+
+.item-list{display:flex;flex-direction:column;gap:12px;padding:14px 20px 40px;max-width:720px;margin:0 auto;}
+.item-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;overflow:hidden;}
+.item-card-head{display:flex;gap:12px;padding:14px;cursor:pointer;align-items:center;}
+.item-thumb{width:52px;height:52px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--panel);}
+.item-thumb img{width:100%;height:100%;object-fit:cover;}
+.item-thumb .icon{width:22px;height:22px;color:#fff;}
+.item-card-info{flex:1;min-width:0;}
+.item-card-title{font-weight:800;font-size:14px;margin-bottom:4px;}
+.item-card-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.status-pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;padding:3px 9px 3px 7px;border-radius:999px;background:#fff;border:1.3px solid var(--line);color:var(--charcoal);}
+.status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.interest-count{font-size:11.5px;color:var(--muted);font-weight:700;}
+.chevron{width:16px;height:16px;color:var(--muted);flex-shrink:0;transition:transform .15s;}
+.item-card.open .chevron{transform:rotate(90deg);}
+
+.matches-panel{display:none;border-top:1.5px solid var(--line);padding:10px 14px 14px;}
+.item-card.open .matches-panel{display:block;}
+.match-row{display:flex;align-items:center;gap:10px;padding:10px 6px;border-radius:12px;cursor:pointer;}
+.match-row:hover{background:var(--panel);}
+.match-avatar{width:38px;height:38px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--muted);}
+.match-avatar .icon{width:18px;height:18px;}
+.match-info{flex:1;min-width:0;}
+.match-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;}
+.match-badge.verified{background:#E7F3EB;color:var(--green-dark);}
+.match-badge .icon{width:11px;height:11px;}
+.match-badge-row{display:flex;align-items:center;gap:7px;margin-bottom:3px;flex-wrap:wrap;}
+.match-username{font-size:11.5px;color:var(--accent-dark);font-weight:700;}
+.match-time{font-size:11px;color:var(--muted);font-weight:600;}
+.match-status-tag{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;}
+.match-status-tag.matched{background:#E7F3EB;color:var(--green-dark);}
+.match-status-tag.declined{background:#F3F5F0;color:var(--muted);}
+.no-matches{font-size:12.5px;color:var(--muted);padding:10px 6px;}
+.loading-row{font-size:12.5px;color:var(--muted);padding:10px 6px;}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(20,30,15,.45);display:none;align-items:flex-end;justify-content:center;z-index:50;}
+.modal-overlay.open{display:flex;}
+.modal-sheet{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:480px;padding:22px 22px 26px;max-height:80vh;overflow-y:auto;}
+.modal-badge-row{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.modal-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:6px 14px;border-radius:999px;}
+.modal-badge.verified{background:#E7F3EB;color:var(--green-dark);}
+.modal-badge.unverified{background:var(--panel);color:var(--muted);}
+.modal-badge .icon{width:14px;height:14px;}
+.modal-username{font-size:13px;font-weight:800;color:var(--accent-dark);}
+.modal-situation{text-align:center;font-size:16px;font-weight:800;margin-bottom:6px;}
+.modal-note{text-align:center;font-size:12px;color:var(--muted);margin-bottom:20px;}
+.modal-btn{width:100%;background:var(--green);color:#fff;font-weight:800;font-size:14.5px;padding:14px;border:none;border-radius:999px;margin-bottom:10px;}
+.modal-btn:disabled{opacity:.5;}
+.modal-btn-secondary{width:100%;background:#fff;color:var(--charcoal);font-weight:700;font-size:13.5px;padding:12px;border:1.5px solid var(--line);border-radius:999px;}
+
+footer{text-align:center;padding:30px 20px 40px;font-family:'Plus Jakarta Sans';font-weight:800;color:var(--green);
+  font-size:16px;display:flex;align-items:center;justify-content:center;gap:7px;}
+
+html[dir="rtl"] body{direction:rtl;}
+html[dir="rtl"] header{flex-direction:row-reverse;}
+html[dir="rtl"] .nav-menu{right:auto;left:20px;}
+html[dir="rtl"] .nav-menu a{flex-direction:row-reverse;}
+html[dir="rtl"] .item-card-head{flex-direction:row-reverse;}
+html[dir="rtl"] .badge-legend{flex-direction:row-reverse;text-align:right;}
+html[dir="rtl"] .match-row{flex-direction:row-reverse;}
+html[dir="rtl"] .chevron{transform:rotate(180deg);}
+html[dir="rtl"] .item-card.open .chevron{transform:rotate(90deg);}
+html[dir="rtl"] footer{flex-direction:row-reverse;}
+/* ===== Request an Item ===== */
+.usage-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;margin:0 auto 18px;max-width:720px;}
+.usage-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.usage-label{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;}
+.usage-count{font-size:13px;font-weight:800;color:var(--charcoal);}
+.usage-bar{height:8px;border-radius:999px;background:var(--panel);overflow:hidden;}
+.usage-bar-fill{height:100%;background:var(--green);border-radius:999px;transition:width .3s;}
+.usage-bar-fill.full{background:#E85D5D;}
+.usage-note{font-size:11.5px;color:var(--muted);margin-top:8px;}
+
+.suspended-card{background:#FDEDEA;border:1.5px solid #F0B4A8;border-radius:16px;padding:18px;margin:0 auto 18px;max-width:720px;text-align:center;}
+.suspended-card .icon{width:28px;height:28px;color:#B3382A;margin:0 auto 10px;}
+.suspended-card p{font-size:13.5px;color:#8a2a20;line-height:1.5;margin:0;}
+
+.request-form-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:18px;margin:0 auto 24px;max-width:720px;}
+.request-form-card .field-group{margin-bottom:16px;}
+.request-form-card .field-group:last-child{margin-bottom:0;}
+.request-form-card label{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:8px;}
+.cat-select-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.cat-select-chip{border:1.5px solid var(--line);border-radius:12px;padding:11px;text-align:center;font-size:12.5px;font-weight:700;
+  color:var(--muted);cursor:pointer;background:#fff;}
+.cat-select-chip.selected{border-color:var(--accent);background:#EDEFFA;color:var(--accent-dark);}
+.request-photo-thumb{position:relative;width:120px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--panel);margin-bottom:10px;}
+.request-photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.request-photo-remove{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);
+  color:#fff;display:flex;align-items:center;justify-content:center;border:none;padding:0;cursor:pointer;}
+.request-photo-remove svg{width:12px;height:12px;}
+
+.scan-zone{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;cursor:pointer;background:var(--panel);}
+.scan-zone .icon{width:26px;height:26px;color:var(--muted);margin:0 auto 8px;}
+.scan-zone-label{font-size:13px;font-weight:700;color:var(--muted);}
+.scan-zone.uploading{opacity:.6;pointer-events:none;}
+.scan-zone.done{border-style:solid;border-color:var(--green);background:#E7F3EB;}
+
+.crop-modal{position:fixed;inset:0;background:rgba(10,20,12,.72);z-index:1000;display:none;align-items:center;justify-content:center;padding:18px;}
+.crop-modal.show{display:flex;}
+.crop-modal-inner{background:#fff;border-radius:20px;padding:18px;width:100%;max-width:380px;}
+.crop-modal-title{font-weight:800;font-size:14.5px;margin-bottom:12px;text-align:center;}
+.crop-frame{position:relative;width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#111;touch-action:none;cursor:grab;}
+.crop-frame.dragging{cursor:grabbing;}
+.crop-frame img{position:absolute;max-width:none;max-height:none;user-select:none;-webkit-user-drag:none;pointer-events:none;}
+.crop-zoom-row{display:flex;align-items:center;gap:10px;margin-top:14px;}
+.crop-zoom-row .icon{width:16px;height:16px;color:var(--muted);flex-shrink:0;}
+.crop-zoom-row input[type="range"]{flex:1;}
+.crop-actions{display:flex;gap:10px;margin-top:16px;}
+.crop-actions button{flex:1;padding:12px;border-radius:999px;font-weight:800;font-size:13.5px;border:none;cursor:pointer;}
+.crop-cancel-btn{background:var(--panel);color:var(--charcoal);}
+.crop-confirm-btn{background:var(--green);color:#fff;}
+.request-textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 14px;font-family:inherit;
+  font-size:13.5px;resize:vertical;box-sizing:border-box;min-height:80px;}
+.request-hint{font-size:11.5px;color:var(--muted);margin-top:6px;display:block;}
+.request-submit-btn{width:100%;background:var(--green);color:#fff;font-weight:800;font-size:14px;padding:14px;
+  border:none;border-radius:999px;margin-top:6px;}
+.request-submit-btn:disabled{opacity:.5;}
+
+.section-title{font-size:14.5px;font-weight:800;max-width:720px;margin:0 auto 14px;padding:0 20px;}
+.request-card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px;
+  max-width:720px;margin-left:auto;margin-right:auto;display:flex;align-items:center;gap:12px;}
+.request-card-info{flex:1;min-width:0;}
+.request-card-category{font-size:10.5px;font-weight:800;color:var(--accent-dark);background:#EDEFFA;padding:2px 8px;
+  border-radius:999px;display:inline-block;margin-bottom:5px;}
+.request-card-desc{font-size:13px;color:var(--charcoal);line-height:1.4;}
+.request-status-pill{font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px;flex-shrink:0;}
+.request-status-pill.open{background:#FFF4E0;color:#9a6b0a;}
+.request-status-pill.claimed{background:#EDEFFA;color:var(--accent-dark);}
+.request-status-pill.given{background:#E7F3EB;color:var(--green-dark);}
+.request-card-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+.request-cancel-btn{font-size:11px;font-weight:800;color:#B3382A;background:#FDEDEA;padding:6px 12px;border-radius:999px;border:none;}
+.request-chat-btn{font-size:11px;font-weight:800;color:var(--green-dark);background:#E7F3EB;padding:6px 12px;border-radius:999px;
+  border:none;text-decoration:none;text-align:center;}
+
+html[dir="rtl"] .usage-row{flex-direction:row-reverse;}
+html[dir="rtl"] .request-card{flex-direction:row-reverse;}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Figtree:wght@400;500;600;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shareandcare/theme.css">
+<style>
+/* Request an Item: steps layout (matches Share & Care redesign) */
+.req-intro{max-width:720px;margin:0 auto;padding:8px 20px 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.req-intro h1{font-size:clamp(32px,8vw,44px);line-height:1.02;color:var(--green);}
+.req-intro p{margin:0;font-size:15px;color:var(--muted);line-height:1.45;}
+.req-photo{width:200px;height:230px;object-fit:cover;border-radius:100px 100px 20px 20px;display:block;margin:16px auto 0;}
+.usage-card{background:#F5C33B!important;border:0!important;border-radius:22px!important;padding:12px 18px!important;margin:22px auto 0!important;max-width:680px;}
+.usage-card .usage-row{margin:0!important;}
+.usage-card .usage-label{color:#13291A!important;text-transform:none!important;letter-spacing:0!important;font-size:13.5px!important;font-weight:800!important;}
+.usage-card .usage-count{color:#13291A!important;font-weight:800!important;font-size:13.5px!important;}
+.usage-card .usage-bar{height:6px;margin-top:8px;background:rgba(19,41,26,.15)!important;}
+.usage-card .usage-bar-fill{background:#13291A!important;}
+.usage-card .usage-bar-fill.full{background:#B3382A!important;}
+.usage-card .usage-note{color:#13291A!important;font-size:12px!important;margin-top:8px;}
+#requestPageContent{max-width:720px;margin:0 auto;padding:0 20px;}
+.request-form-card{border:0!important;box-shadow:none!important;border-radius:0!important;padding:30px 0 10px!important;counter-reset:rstep;}
+.request-form-card .field-group{position:relative;padding-inline-start:56px;margin-bottom:34px!important;counter-increment:rstep;}
+.request-form-card .field-group::before{content:counter(rstep);position:absolute;inset-inline-start:0;top:0;width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;}
+.request-form-card .field-group:not(:last-of-type)::after{content:"";position:absolute;inset-inline-start:19px;top:42px;bottom:-26px;width:3px;background:#CFE3D3;}
+.request-form-card label{font-size:16px!important;font-weight:700!important;color:#13291A!important;line-height:40px;margin:0 0 6px!important;}
+.cat-select-grid{gap:10px!important;}
+.cat-select-chip{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:999px!important;font-size:14px!important;font-weight:700!important;color:#13291A!important;padding:0 10px!important;}
+.cat-select-chip.selected{background:#C45CF0!important;border-color:#C45CF0!important;color:#fff!important;}
+.request-textarea{border-radius:16px!important;font-size:16px!important;padding:14px 16px!important;min-height:104px!important;}
+.req-done{position:fixed;inset:0;background:rgba(19,41,26,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:10000;}
+.req-done.show{display:flex;}
+.req-done-box{background:#fff;border-radius:24px;max-width:400px;width:100%;padding:32px 26px 26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.req-done-check{width:64px;height:64px;border-radius:50%;background:#0B5A24;color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
+.req-done-check svg{width:32px;height:32px;}
+.req-done-box h2{font-family:'League Spartan',sans-serif;font-size:28px;color:#0B5A24;margin:0 0 10px;}
+.req-done-box p{font-size:15px;line-height:1.55;color:#13291A;margin:0 0 22px;}
+.req-done-box button{background:#C45CF0;color:#fff;border:0;border-radius:999px;font-weight:800;font-size:16px;padding:13px 44px;cursor:pointer;font-family:inherit;}
+.req-tip{display:flex;gap:10px;align-items:flex-start;background:#FFF6DC;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:13.5px;line-height:1.5;color:#13291A;font-weight:600;}
+.req-tip .icon{width:20px;height:20px;color:#9a6b0a;margin-top:1px;}
+.request-hint{font-size:13px!important;color:var(--muted);}
+.scan-zone{border:2px dashed #BFD6C4!important;border-radius:20px!important;background:#F1F7F2!important;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.scan-zone .icon{color:var(--green)!important;}
+.scan-zone-label{color:var(--green)!important;font-size:14px!important;}
+.request-submit-btn{background:#C45CF0!important;min-height:52px;font-size:16px!important;margin-top:0!important;}
+.request-submit-btn:hover{background:#A845D6!important;}
+</style>
+<style>
+.rd{max-width:620px;margin:0 auto;padding:18px 20px 60px;}
+.rd-back{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13.5px;color:var(--green-dark);margin-bottom:14px;}
+.rd-photo{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:22px;display:block;margin-bottom:16px;background:#EDEFFA;}
+.rd-cat{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:#C45CF0;padding:4px 12px;border-radius:999px;}
+.rd h1{font-family:'League Spartan','Plus Jakarta Sans',sans-serif;font-size:30px;line-height:1.15;color:#0B5A24;margin:10px 0 6px;}
+.rd-meta{font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:16px;}
+.rd-story{background:#F7F9F7;border-radius:16px;padding:16px;font-size:15.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-bottom:18px;}
+.rd-btn{display:block;width:100%;text-align:center;border:0;border-radius:999px;padding:15px;font-weight:800;font-size:16px;cursor:pointer;font-family:inherit;margin-bottom:10px;text-decoration:none;}
+.rd-primary{background:#C45CF0;color:#fff;}
+.rd-green{background:#0B5A24;color:#fff;}
+.rd-soft{background:#fff;color:#0B5A24;border:1.5px solid #0B5A24;}
+.rd-danger{background:#FDEDEA;color:#B3382A;}
+.rd-status{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:5px 12px;background:#FFF4E0;color:#9a6b0a;margin-bottom:12px;}
+.rd-reason{background:#FDEDEA;color:#8a2a20;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:14px;}
+.rd-report{display:block;text-align:center;font-size:13px;font-weight:700;color:var(--muted);background:none;border:0;margin:14px auto 0;cursor:pointer;text-decoration:underline;font-family:inherit;}
+.rd-msg{text-align:center;padding:50px 10px;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div class="crop-modal" id="cropModal">
+  <div class="crop-modal-inner">
+    <div class="crop-modal-title" data-en="Adjust your photo" data-ar="عدّل صورتك">Adjust your photo</div>
+    <div class="crop-frame" id="cropFrame">
+      <img id="cropImg" alt="">
+    </div>
+    <div class="crop-zoom-row">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+      <input type="range" id="cropZoom" min="1" max="3" step="0.01" value="1">
+    </div>
+    <div class="crop-actions">
+      <button type="button" class="crop-cancel-btn" id="cropCancelBtn" data-en="Cancel" data-ar="إلغاء">Cancel</button>
+      <button type="button" class="crop-confirm-btn" id="cropConfirmBtn" data-en="Use photo" data-ar="استخدام الصورة">Use photo</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <a class="tb-logo" href="shareandcare.html"><img src="assets/share-care/faf-logo.png" alt="Feed a Friend"></a>
+  <div class="header-right">
+    <button type="button" class="lang-pill" id="langToggleBtn" data-en="عربي" data-ar="English">عربي</button>
+    <button type="button" class="menu-btn" id="menuToggleBtn" aria-label="Menu">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
+    </button>
+  </div>
+  <div class="nav-menu" id="navMenu">
+    <a href="shareandcare.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/></svg></span>
+      <span data-en="Share & Care Home" data-ar="الرئيسية - شارك و اهتم">Share & Care Home</span>
+    </a>
+    <a href="share-care-browse-items.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+      <span data-en="Browse Items" data-ar="تصفح الأغراض">Browse Items</span>
+    </a>
+    <a href="share-care-post-item.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span data-en="Post an Item" data-ar="أضف غرضاً">Post an Item</span>
+    </a>
+    <a href="share-care-request-item.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.5L17 7.5V19a2 2 0 0 1-2 2z"/></svg></span>
+      <span data-en="Request an Item" data-ar="اطلب غرضاً">Request an Item</span>
+    </a>
+    <a href="share-care-my-chats.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+      <span data-en="My Chats" data-ar="محادثاتي">My Chats</span>
+    </a>
+    <a href="share-care-my-account.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg></span>
+      <span data-en="My Account" data-ar="حسابي">My Account</span>
+    </a>
+    <a href="share-care-my-profile.html">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg></span>
+      <span data-en="My Profile" data-ar="ملفي الشخصي">My Profile</span>
+    </a>
+    <a href="share-care-login.html?redirect=share-care-my-account.html" id="authNavLink">
+      <span class="icon" id="authNavIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span data-en="Log In / Register" data-ar="تسجيل الدخول / إنشاء حساب" id="authNavText">Log In / Register</span>
+    </a>
+    <hr>
+    <a href="https://connect.feedafriend.org">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>
+      <span data-en="Back to Connect" data-ar="العودة إلى كونيكت">Back to Connect</span>
+    </a>
+  </div>
+</header>
+
+<main class="rd" id="rd"><div class="rd-msg" data-en="Loading..." data-ar="جارٍ التحميل...">Loading...</div></main>
+
+<footer>
+  <span data-en="Feed a Friend · Share &amp; Care" data-ar="فيد أ فريند · شارك و اهتم">Feed a Friend · Share &amp; Care</span>
+</footer>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s);"></script>
+<script src="share-care-report.js"></script>
+<script>
+  const SUPABASE_URL = "https://xbxagukdvgyaoqvbqoic.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhieGFndWtkdmd5YW9xdmJxb2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNDExNDAsImV4cCI6MjA5NTYxNzE0MH0.-NifUdfkr9cZIDDtKNl5aQe9WMZab7l4boAJDAgfb-4";
+
+  function initApp(){
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let currentLang = 'en';
+  const reqId = new URLSearchParams(location.search).get('id');
+  let req = null, me = null;
+
+  const CATS = {
+    baby:{en:'Baby & Kids',ar:'أطفال ورضّع'}, clothing:{en:'Clothing',ar:'ملابس'}, furniture:{en:'Furniture',ar:'أثاث'},
+    home:{en:'Home & Living',ar:'المنزل'}, toys:{en:'Toys & Books',ar:'ألعاب وكتب'}, food:{en:'Food',ar:'طعام'},
+    electronics:{en:'Electronics',ar:'إلكترونيات'}, other:{en:'Other',ar:'أخرى'}
+  };
+  const STATUS = {
+    pending_review:{en:'In review · up to 48h',ar:'قيد المراجعة · حتى 48 ساعة'}, open:{en:'Live',ar:'منشور'},
+    claimed:{en:'Matched',ar:'تمت المطابقة'}, given:{en:'Given',ar:'تم التسليم'},
+    rejected:{en:'Not listed',ar:'غير منشور'}, cancelled:{en:'Cancelled',ar:'ملغى'}
+  };
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const L = (o) => currentLang === 'ar' ? o.ar : o.en;
+  const tx = (en, ar) => currentLang === 'ar' ? ar : en;
+  function ago(d){
+    const m = Math.max(1, Math.round((Date.now() - new Date(d)) / 60000));
+    if (m < 60) return currentLang === 'ar' ? `منذ ${m} د` : `${m} min ago`;
+    const h = Math.round(m / 60);
+    if (h < 24) return currentLang === 'ar' ? `منذ ${h} س` : `${h} h ago`;
+    const dd = Math.round(h / 24);
+    return currentLang === 'ar' ? `منذ ${dd} يوم` : `${dd} day${dd === 1 ? '' : 's'} ago`;
+  }
+
+  function render(){
+    const root = document.getElementById('rd');
+    if (!req){
+      root.innerHTML = `<div class="rd-msg">${tx('This request is not available. It may have been closed.', 'هذا الطلب غير متاح. ربما تم إغلاقه.')}<br><br><a class="rd-btn rd-soft" href="share-care-browse-items.html">${tx('Back to browse', 'العودة للتصفح')}</a></div>`;
+      return;
+    }
+    const mine = me && req.requester_user_id === me;
+    const cat = CATS[req.category] || CATS.other;
+    const headline = req.title || L(cat);
+    let actions = '';
+    if (mine){
+      if (['pending_review','open','rejected'].includes(req.status)) actions += `<a class="rd-btn rd-green" href="share-care-request-item.html?edit=${esc(req.id)}">${tx('Edit my request', 'تعديل طلبي')}</a>`;
+      if (req.status === 'open') actions += `<button class="rd-btn rd-soft" id="stillBtn">${tx('Still need this', 'ما زلت بحاجة إليه')}</button>`;
+      if (['open','pending_review'].includes(req.status)) actions += `<button class="rd-btn rd-danger" id="cancelBtn">${tx('Cancel this request', 'إلغاء هذا الطلب')}</button>`;
+      if (['claimed','given'].includes(req.status)) actions += `<a class="rd-btn rd-green" href="share-care-my-chats.html?request=${esc(req.id)}">${tx('Go to chat', 'اذهب للمحادثة')}</a>`;
+    } else if (req.status === 'open'){
+      actions += `<button class="rd-btn rd-primary" id="claimBtn">${tx('Claim & Chat', 'اطلب المطابقة وابدأ المحادثة')}</button>`;
+    }
+    root.innerHTML = `
+      <a class="rd-back" href="${mine ? 'share-care-my-account.html' : 'share-care-browse-items.html'}">${currentLang === 'ar' ? '→' : '←'} ${mine ? tx('My account', 'حسابي') : tx('Back to browse', 'العودة للتصفح')}</a>
+      ${req.photo_url ? `<img class="rd-photo" src="${esc(req.photo_url.split(',')[0].trim())}" alt="">` : ''}
+      <span class="rd-cat">${esc(L(cat))}</span>
+      <h1>${esc(headline)}</h1>
+      <div class="rd-meta">${tx('Requested', 'طُلب')} ${ago(req.created_at)}</div>
+      ${mine ? `<div class="rd-status">${esc(L(STATUS[req.status] || STATUS.open))}</div>` : ''}
+      ${mine && req.status === 'rejected' && req.rejection_reason ? `<div class="rd-reason"><b>${tx('Why it was not listed', 'سبب عدم النشر')}:</b> ${esc(req.rejection_reason)}</div>` : ''}
+      <div class="rd-story">${esc(req.description)}</div>
+      ${actions}
+      ${!mine && req.status === 'open' ? `<button class="rd-report" id="reportBtn">${tx('Report this request', 'الإبلاغ عن هذا الطلب')}</button>` : ''}
+      <div id="rdErr" style="color:#B3382A;font-weight:700;font-size:13.5px;text-align:center;display:none;"></div>`;
+    const err = (m) => { const e = document.getElementById('rdErr'); e.textContent = m; e.style.display = 'block'; };
+
+    const claim = document.getElementById('claimBtn');
+    if (claim) claim.addEventListener('click', async () => {
+      if (!me){ location.href = 'share-care-login.html?redirect=' + encodeURIComponent('share-care-request-detail.html?id=' + req.id); return; }
+      claim.disabled = true;
+      const { error } = await sb.rpc('claim_request', { p_request_id: req.id });
+      if (error){ claim.disabled = false; err(error.message); return; }
+      location.href = 'share-care-my-chats.html?request=' + encodeURIComponent(req.id);
+    });
+    const still = document.getElementById('stillBtn');
+    if (still) still.addEventListener('click', async () => {
+      still.disabled = true;
+      const { error } = await sb.rpc('sc_request_still_needed', { p_id: req.id });
+      if (error){ still.disabled = false; err(error.message); return; }
+      still.textContent = tx('Thank you. Your request stays live.', 'شكراً لك. سيبقى طلبك منشوراً.');
+    });
+    const cancel = document.getElementById('cancelBtn');
+    if (cancel) cancel.addEventListener('click', async () => {
+      if (!confirm(tx('Cancel this request?', 'هل تريد إلغاء هذا الطلب؟'))) return;
+      cancel.disabled = true;
+      const { error } = await sb.from('share_care_requests').update({ status: 'cancelled' }).eq('id', req.id);
+      if (error){ cancel.disabled = false; err(error.message); return; }
+      location.href = 'share-care-my-account.html';
+    });
+    const rep = document.getElementById('reportBtn');
+    if (rep) rep.addEventListener('click', () => ScReport.open({ sb, type: 'request', id: req.id, lang: currentLang }));
+  }
+
+  async function load(){
+    const { data: { session } } = await sb.auth.getSession();
+    me = session ? session.user.id : null;
+    if (reqId){
+      const { data } = await sb.from('share_care_requests')
+        .select('id, category, title, description, photo_url, status, created_at, requester_user_id, rejection_reason').eq('id', reqId).maybeSingle();
+      req = data || null;
+    }
+    render();
+  }
+
+  function setLang(lang){
+    currentLang = lang;
+    document.documentElement.setAttribute('lang', lang);
+    document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    document.querySelectorAll('[data-en]').forEach(el => {
+      const text = lang === 'ar' ? el.getAttribute('data-ar') : el.getAttribute('data-en');
+      if (text !== null) el.textContent = text;
+    });
+    if (req !== null || document.querySelector('#rd .rd-msg') === null) render();
+  }
+  document.getElementById('langToggleBtn').addEventListener('click', () => setLang(currentLang === 'ar' ? 'en' : 'ar'));
+
+  const menuBtn = document.getElementById('menuToggleBtn');
+  const navMenu = document.getElementById('navMenu');
+  menuBtn.addEventListener('click', (e) => { e.stopPropagation(); navMenu.classList.toggle('open'); });
+  document.addEventListener('click', (e) => { if (!navMenu.contains(e.target) && e.target !== menuBtn) navMenu.classList.remove('open'); });
+
+  (async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    const authLink = document.getElementById('authNavLink');
+    if (!authLink) return;
+    authLink.removeAttribute('href');
+    authLink.style.cursor = 'pointer';
+    const authText = document.getElementById('authNavText');
+    authText.setAttribute('data-en', 'Log Out'); authText.setAttribute('data-ar', 'تسجيل الخروج');
+    authText.textContent = currentLang === 'ar' ? 'تسجيل الخروج' : 'Log Out';
+    authLink.addEventListener('click', async () => { await sb.auth.signOut(); window.location.reload(); });
+  })();
+
+  load();
+  }
+
+  if (window.supabase) { initApp(); }
+  else {
+    document.addEventListener('DOMContentLoaded', () => {
+      const check = setInterval(() => { if (window.supabase) { clearInterval(check); initApp(); } }, 100);
+      setTimeout(() => clearInterval(check), 8000);
+    });
+  }
+</script>
+<script src="share-care-badge.js" defer></script>
+</body>
+</html>

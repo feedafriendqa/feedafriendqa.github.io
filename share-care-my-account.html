@@ -826,7 +826,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
   async function loadMyRequests(){
     if (!currentUserId) return;
     const { data: requests } = await sb.from('share_care_requests')
-      .select('id, category, title, description, status, created_at')
+      .select('id, category, title, description, status, created_at, rejection_reason')
       .eq('requester_user_id', currentUserId)
       .order('created_at', { ascending: false });
 
@@ -847,17 +847,24 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
         given: currentLang === 'ar' ? 'تم الاستلام' : 'Given',
         cancelled: currentLang === 'ar' ? 'ملغى' : 'Cancelled',
         rejected: currentLang === 'ar' ? 'لم تتم الموافقة' : 'Not Approved' }[r.status] || r.status;
-      let actions = '';
+      let actions = `<a href="share-care-request-detail.html?id=${r.id}" class="request-chat-btn">${currentLang === 'ar' ? 'عرض' : 'View'}</a>`;
+      if (['open','pending_review','rejected'].includes(r.status)){
+        actions += `<a href="share-care-request-item.html?edit=${r.id}" class="request-chat-btn">${currentLang === 'ar' ? 'تعديل' : 'Edit'}</a>`;
+      }
+      if (r.status === 'open'){
+        actions += `<button type="button" class="request-chat-btn" data-still="${r.id}" style="border:none;cursor:pointer;">${currentLang === 'ar' ? 'ما زلت بحاجة' : 'Still need this'}</button>`;
+      }
       if (r.status === 'open' || r.status === 'pending_review'){
-        actions = `<button type="button" class="request-cancel-btn" data-cancel="${r.id}">${currentLang === 'ar' ? 'إلغاء' : 'Cancel'}</button>`;
+        actions += `<button type="button" class="request-cancel-btn" data-cancel="${r.id}">${currentLang === 'ar' ? 'إلغاء' : 'Cancel'}</button>`;
       } else if (r.status === 'claimed' || r.status === 'given'){
-        actions = `<a href="share-care-my-chats.html?request=${r.id}" class="request-chat-btn">${currentLang === 'ar' ? 'اذهب للمحادثة' : 'Go to Chat'}</a>`;
+        actions += `<a href="share-care-my-chats.html?request=${r.id}" class="request-chat-btn">${currentLang === 'ar' ? 'اذهب للمحادثة' : 'Go to Chat'}</a>`;
       }
       return `<div class="request-card">
         <div class="request-card-info">
           <span class="request-card-category">${categoryLabel(r.category)}</span>
           ${r.title ? `<div style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#0B5A24;margin:2px 0 4px;">${escA(r.title)}</div>` : ''}
           <div class="request-card-desc">${r.description}</div>
+          ${r.status === 'rejected' && r.rejection_reason ? `<div style="margin-top:6px;font-size:12.5px;color:#8a2a20;">${escA(r.rejection_reason)}</div>` : ''}
         </div>
         <div class="request-card-actions">
           <span class="request-status-pill ${r.status}">${statusLabel}</span>
@@ -866,6 +873,13 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       </div>`;
     }).join('');
 
+    listEl.querySelectorAll('[data-still]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const { error } = await sb.rpc('sc_request_still_needed', { p_id: btn.getAttribute('data-still') });
+        btn.textContent = error ? error.message : (currentLang === 'ar' ? 'شكراً لك' : 'Thank you');
+      });
+    });
     listEl.querySelectorAll('[data-cancel]').forEach(btn => {
       btn.addEventListener('click', async () => {
         btn.disabled = true;
