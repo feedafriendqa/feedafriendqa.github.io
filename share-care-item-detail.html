@@ -439,6 +439,12 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       document.getElementById('itemGiverWrap').style.display = '';
     }).catch(() => {});
     document.getElementById('itemDescription').textContent = item.description || (currentLang === 'ar' ? 'لا يوجد وصف.' : 'No description provided.');
+    if (window.ScTranslate){
+      ScTranslate.enhanceAll({ sb, to: currentLang, lang: currentLang, items: [
+        { el: document.getElementById('itemTitle'), text: item.title || '', type: 'listing', id: item.id },
+        { el: document.getElementById('itemDescription'), text: item.description || '', type: 'listing', id: item.id }
+      ]});
+    }
 
     const deliveryBadge = document.getElementById('deliveryBadge');
     if (item.delivery_available) {
@@ -633,6 +639,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 </script>
 <script src="share-care-trust.js"></script>
 <script src="share-care-report.js"></script>
+<script src="share-care-translate.js"></script>
 <script src="share-care-badge.js" defer></script>
 </body>
 </html>

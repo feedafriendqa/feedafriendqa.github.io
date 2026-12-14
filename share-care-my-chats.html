@@ -140,6 +140,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
 .chat-modal-sheet{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:480px;padding:0;max-height:88vh;display:flex;flex-direction:column;}
 .chat-header{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .chat-header-title{font-weight:800;font-size:14.5px;}
+.chat-notice{font-size:11px;line-height:1.4;color:var(--muted);background:var(--panel);padding:6px 18px;text-align:center;}
 .chat-header-close{width:30px;height:30px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:none;}
 .chat-header-close .icon{width:14px;height:14px;color:var(--muted);}
 
@@ -323,9 +324,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <div class="convo-role" id="chatHeaderRole"></div>
           <span id="chatHeaderLanguage" style="font-size:10.5px;font-weight:800;color:var(--muted);background:var(--panel);padding:2px 8px;border-radius:999px;display:none;"></span>
-          <button type="button" id="requestSupportBtn" style="display:none;font-size:10.5px;font-weight:800;color:var(--accent-dark);background:#EDEFFA;padding:2px 8px;border-radius:999px;border:none;cursor:pointer;">
-            <span data-en="Request Language Support" data-ar="اطلب دعماً لغوياً">Request Language Support</span>
-          </button>
+          <button type="button" id="requestSupportBtn" style="display:none;font-size:12px;font-weight:800;color:#fff;background:#C45CF0;padding:5px 13px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;">Help! I need support</button>
         </div>
       </div>
       <button type="button" class="chat-header-close" id="chatCloseBtn"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span></button>
@@ -380,6 +379,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       <div class="evidence-note" id="evidenceNote"></div>
     </div>
     <div class="thanks-banner" id="thanksBanner"></div>
+    <div class="chat-notice" data-en="Our team may read messages in a chat if someone asks for help, to support you with language and safety." data-ar="قد يطّلع فريقنا على الرسائل في المحادثة إذا طلب أحدهم المساعدة، لدعمكم لغوياً ولأجل السلامة.">Our team may read messages in a chat if someone asks for help, to support you with language and safety.</div>
     <div class="chat-messages" id="chatMessages"></div>
     <div class="addr-panel" id="addrPanel">
       <div class="addr-head"><span id="addrTitle">Share a location</span><button type="button" id="addrClose" aria-label="Close">×</button></div>
@@ -556,7 +556,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     const supportBtn = document.getElementById('requestSupportBtn');
     supportBtn.style.display = (convo.counterpart_language && convo.counterpart_language !== currentUserLanguage) ? 'inline-block' : 'none';
     supportBtn.disabled = false;
-    supportBtn.textContent = currentLang === 'ar' ? 'اطلب دعماً لغوياً' : 'Request Language Support';
+    supportBtn.textContent = helpLabel();
 
     document.getElementById('whatsappReveal').classList.remove('show');
     document.getElementById('addrPanel').classList.remove('open');
@@ -667,6 +667,13 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
 
   // ===== Quick replies: tap to send, in both languages when the two people speak different ones =====
   let lastMessages = [];
+  // Help button: the member needs support in the OTHER language from their own
+  function needsLangCode(){ return currentUserLanguage === 'ar' ? 'en' : 'ar'; }
+  function helpLabel(){
+    const n = needsLangCode();
+    if (currentLang === 'ar') return n === 'ar' ? 'مساعدة! أحتاج دعماً بالعربية' : 'مساعدة! أحتاج دعماً بالإنجليزية';
+    return n === 'ar' ? 'Help! I need Arabic support' : 'Help! I need English support';
+  }
   const QR = {
     open_giver: [
       ["Hi! I've chosen you for this item. What area are you in?", 'مرحباً! اخترتك لهذا الغرض. في أي منطقة أنت؟'],
@@ -738,9 +745,19 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       if (m.system_kind === 'matched') return matchNoteHtml();
       const sent = m.sender_user_id === currentUserId;
       const time = new Date(m.created_at).toLocaleTimeString(currentLang === 'ar' ? 'ar' : 'en', { hour: '2-digit', minute: '2-digit' });
-      return `<div class="msg-bubble ${sent ? 'sent' : 'received'}">${linkMaps(escapeHtml(m.body))}<div class="msg-time">${time}</div></div>`;
+      return `<div class="msg-bubble ${sent ? 'sent' : 'received'}"><span class="msg-text" data-mid="${m.id}">${linkMaps(escapeHtml(m.body))}</span><div class="msg-time">${time}</div></div>`;
     }).join('');
     container.scrollTop = container.scrollHeight;
+    if (window.ScTranslate){
+      const toLang = currentUserLanguage === 'ar' ? 'ar' : 'en';
+      const items = [];
+      messages.forEach(m => {
+        if (m.system_kind || m.sender_user_id === currentUserId) return;
+        const el = container.querySelector('.msg-text[data-mid="' + m.id + '"]');
+        if (el) items.push({ el, text: m.body, type: 'message', id: m.id });
+      });
+      ScTranslate.enhanceAll({ sb, to: toLang, lang: currentLang, items });
+    }
   }
 
   function escapeHtml(str){
@@ -997,33 +1014,40 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   document.getElementById('requestSupportBtn').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
-    const originalText = btn.textContent;
-    btn.textContent = currentLang === 'ar' ? 'جارٍ الإرسال...' : 'Requesting...';
+    const ar = currentLang === 'ar';
+    btn.textContent = ar ? 'جارٍ الإرسال...' : 'Sending...';
 
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) { btn.disabled = false; btn.textContent = originalText; return; }
+    if (!session) { btn.disabled = false; btn.textContent = helpLabel(); return; }
 
-    const payload = {};
-    if (activeInterestId) payload.interest_id = activeInterestId;
-    if (activeRequestId) payload.request_id = activeRequestId;
-
+    // 1) record the request so the language team can open this chat (and gets an email)
+    const rpc = await sb.rpc('sc_request_help', {
+      p_interest_id: activeInterestId || null,
+      p_request_id: activeRequestId || null,
+      p_needs_lang: needsLangCode()
+    });
+    // 2) the existing outreach: staff who speak the language get both members' contact details
+    let outreachOk = false;
     try {
+      const payload = {};
+      if (activeInterestId) payload.interest_id = activeInterestId;
+      if (activeRequestId) payload.request_id = activeRequestId;
       const resp = await fetch(`${SUPABASE_URL}/functions/v1/request-language-support`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
         body: JSON.stringify(payload)
       });
       const result = await resp.json();
+      outreachOk = resp.ok && !result.error;
+    } catch (err) { /* ignore */ }
+
+    if (!rpc.error || outreachOk) {
+      btn.textContent = ar ? 'المساعدة في الطريق ✓' : 'Help is on the way ✓';
+      btn.style.background = '#0B5A24';
+    } else {
       btn.disabled = false;
-      if (!resp.ok || result.error) {
-        btn.textContent = currentLang === 'ar' ? 'تعذّر الإرسال' : 'Could not send';
-        setTimeout(() => { btn.textContent = originalText; }, 2500);
-        return;
-      }
-      btn.textContent = currentLang === 'ar' ? 'تم إرسال الطلب ✓' : 'Support requested ✓';
-    } catch (err) {
-      btn.disabled = false;
-      btn.textContent = originalText;
+      btn.textContent = ar ? 'تعذّر الإرسال' : 'Could not send';
+      setTimeout(() => { btn.textContent = helpLabel(); }, 2500);
     }
   });
 
@@ -1190,6 +1214,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       if (text !== null) el.textContent = text;
     });
     renderQuickReplies(lastMessages);
+    { const hb = document.getElementById('requestSupportBtn'); if (hb && !hb.disabled && !/✓/.test(hb.textContent)) hb.textContent = helpLabel(); }
     const chatInput = document.getElementById('chatInput');
     chatInput.placeholder = lang === 'ar' ? chatInput.getAttribute('data-ar-placeholder') : chatInput.getAttribute('data-en-placeholder');
     const toggleBtn = document.getElementById('langToggleBtn');
@@ -1241,5 +1266,6 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   }
 </script>
 <script src="share-care-badge.js" defer></script>
+<script src="share-care-translate.js"></script>
 </body>
 </html>

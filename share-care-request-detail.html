@@ -334,6 +334,7 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
 
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s);"></script>
 <script src="share-care-report.js"></script>
+<script src="share-care-translate.js"></script>
 <script>
   const SUPABASE_URL = "https://xbxagukdvgyaoqvbqoic.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhieGFndWtkdmd5YW9xdmJxb2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNDExNDAsImV4cCI6MjA5NTYxNzE0MH0.-NifUdfkr9cZIDDtKNl5aQe9WMZab7l4boAJDAgfb-4";
@@ -396,6 +397,12 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
       ${actions}
       ${!mine && req.status === 'open' ? `<button class="rd-report" id="reportBtn">${tx('Report this request', 'الإبلاغ عن هذا الطلب')}</button>` : ''}
       <div id="rdErr" style="color:#B3382A;font-weight:700;font-size:13.5px;text-align:center;display:none;"></div>`;
+    if (window.ScTranslate && req){
+      ScTranslate.enhanceAll({ sb, to: currentLang, lang: currentLang, items: [
+        { el: root.querySelector('h1'), text: req.title || '', type: 'listing', id: req.id },
+        { el: root.querySelector('.rd-story'), text: req.description || '', type: 'listing', id: req.id }
+      ]});
+    }
     const err = (m) => { const e = document.getElementById('rdErr'); e.textContent = m; e.style.display = 'block'; };
 
     const claim = document.getElementById('claimBtn');
