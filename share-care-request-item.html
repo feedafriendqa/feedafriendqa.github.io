@@ -222,6 +222,14 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
 .cat-select-chip{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:999px!important;font-size:14px!important;font-weight:700!important;color:#13291A!important;padding:0 10px!important;}
 .cat-select-chip.selected{background:#C45CF0!important;border-color:#C45CF0!important;color:#fff!important;}
 .request-textarea{border-radius:16px!important;font-size:16px!important;padding:14px 16px!important;min-height:104px!important;}
+.req-done{position:fixed;inset:0;background:rgba(19,41,26,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:10000;}
+.req-done.show{display:flex;}
+.req-done-box{background:#fff;border-radius:24px;max-width:400px;width:100%;padding:32px 26px 26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.req-done-check{width:64px;height:64px;border-radius:50%;background:#0B5A24;color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
+.req-done-check svg{width:32px;height:32px;}
+.req-done-box h2{font-family:'League Spartan',sans-serif;font-size:28px;color:#0B5A24;margin:0 0 10px;}
+.req-done-box p{font-size:15px;line-height:1.55;color:#13291A;margin:0 0 22px;}
+.req-done-box button{background:#C45CF0;color:#fff;border:0;border-radius:999px;font-weight:800;font-size:16px;padding:13px 44px;cursor:pointer;font-family:inherit;}
 .req-tip{display:flex;gap:10px;align-items:flex-start;background:#FFF6DC;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:13.5px;line-height:1.5;color:#13291A;font-weight:600;}
 .req-tip .icon{width:20px;height:20px;color:#9a6b0a;margin-top:1px;}
 .request-hint{font-size:13px!important;color:var(--muted);}
@@ -679,14 +687,18 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
     document.getElementById('requestPhotoZone').style.display = 'block';
     document.getElementById('requestPhotoZoneLabel').textContent = currentLang === 'ar' ? 'اضغط لإضافة صورة' : 'Tap to add a photo';
     await loadUsage();
-    showRequestToast();
+    showRequestDone();
   });
 
-  function showRequestToast(){
-    const toast = document.getElementById('requestToast');
-    toast.style.transform = 'translateX(-50%) translateY(0)';
-    setTimeout(() => { toast.style.transform = 'translateX(-50%) translateY(120px)'; }, 5000);
+  function showRequestDone(){
+    const m = document.getElementById('requestDoneModal');
+    m.classList.add('show');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('requestDoneOk').focus();
   }
+  document.getElementById('requestDoneOk').addEventListener('click', () => {
+    window.location.href = 'share-care-my-account.html';
+  });
 
   // ===== Language toggle =====
   function setLang(lang){
@@ -748,5 +760,14 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
   }
 </script>
 <script src="share-care-badge.js" defer></script>
+
+<div class="req-done" id="requestDoneModal" role="dialog" aria-modal="true" aria-labelledby="requestDoneTitle">
+  <div class="req-done-box">
+    <div class="req-done-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="requestDoneTitle" data-en="Request sent!" data-ar="تم إرسال الطلب!">Request sent!</h2>
+    <p data-en="Thank you. Our team will check your request first, then it will be shared with the community. You can follow it in your account." data-ar="شكراً لك. سيراجع فريقنا طلبك أولاً، ثم تتم مشاركته مع المجتمع. يمكنك متابعته من حسابك.">Thank you. Our team will check your request first, then it will be shared with the community. You can follow it in your account.</p>
+    <button type="button" id="requestDoneOk" data-en="OK" data-ar="حسناً">OK</button>
+  </div>
+</div>
 </body>
 </html>
