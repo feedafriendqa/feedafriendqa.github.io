@@ -456,6 +456,11 @@ async function viewItems() {
 async function viewRequests() {
   const f = flt.requests;
   const all = await rpc('sc_admin_list_requests', { p_status: null });
+  try {
+    const { data: tRows } = await sb.from('share_care_requests').select('id, title');
+    const tmap = {}; (tRows || []).forEach((t) => { tmap[t.id] = t.title; });
+    all.forEach((r) => { r.title = tmap[r.id] || null; });
+  } catch (e) { /* titles optional */ }
   const list = f === 'all' ? all : all.filter((r) => r.status === f);
   const n = (s) => all.filter((r) => r.status === s).length;
   const bar = filtersHtml([['pending_review', `To review (${n('pending_review')})`], ['open', `Open (${n('open')})`], ['claimed', `Claimed (${n('claimed')})`], ['given', `Given (${n('given')})`], ['rejected', `Rejected (${n('rejected')})`], ['all', `All (${all.length})`]]);
@@ -469,8 +474,8 @@ async function viewRequests() {
     return `<div class="card">
       ${pu ? `<div class="card-photo" data-photo="${esc(pu)}">${photoBox(r.photo_url)}</div>` : ''}
       <div class="card-body">
-        <h3>${esc(label(r.category))}</h3>
-        <div class="badges">${badge(r.status)}${suspUntil(r.requester_suspended_until) ? `<span class="badge b-removed">Member suspended until ${suspUntil(r.requester_suspended_until)}</span>` : ''}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
+        <h3>${esc(r.title || label(r.category))}</h3>
+        <div class="badges">${badge(r.status)}${r.title ? `<span class="badge">${esc(label(r.category))}</span>` : ''}${suspUntil(r.requester_suspended_until) ? `<span class="badge b-removed">Member suspended until ${suspUntil(r.requester_suspended_until)}</span>` : ''}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
         <p class="desc">${esc(r.description)}</p>
         <div class="meta"><b>${esc(r.requester_name || 'Unknown')}</b>${r.requester_phone ? ' · ' + waLink(r.requester_phone) : ''}${r.requester_email ? '<br>' + esc(r.requester_email) : ''}<br>Requested ${fmt(r.created_at)}${r.claimer_name ? `<br>Claimed by <b>${esc(r.claimer_name)}</b> ${fmt(r.claimed_at)}` : ''}</div>
         ${r.rejection_reason ? `<div class="reason">Reason: ${esc(r.rejection_reason)}</div>` : ''}

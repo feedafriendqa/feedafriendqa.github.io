@@ -826,7 +826,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
   async function loadMyRequests(){
     if (!currentUserId) return;
     const { data: requests } = await sb.from('share_care_requests')
-      .select('id, category, description, status, created_at')
+      .select('id, category, title, description, status, created_at')
       .eq('requester_user_id', currentUserId)
       .order('created_at', { ascending: false });
 
@@ -856,6 +856,7 @@ html[dir="rtl"] .saved-item-card{flex-direction:row-reverse;}
       return `<div class="request-card">
         <div class="request-card-info">
           <span class="request-card-category">${categoryLabel(r.category)}</span>
+          ${r.title ? `<div style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:18px;color:#0B5A24;margin:2px 0 4px;">${escA(r.title)}</div>` : ''}
           <div class="request-card-desc">${r.description}</div>
         </div>
         <div class="request-card-actions">

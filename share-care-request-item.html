@@ -346,9 +346,13 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
       <div class="cat-select-grid" id="catSelectGrid"></div>
     </div>
     <div class="field-group">
-      <label data-en="Describe it specifically" data-ar="صفه بالتحديد">Describe it specifically</label>
-      <textarea class="request-textarea" id="requestDescription" maxlength="120" data-en-placeholder="e.g. Baby clothes, size 6-12 months, for a boy" data-ar-placeholder="مثال: ملابس أطفال، مقاس 6-12 شهراً، لولد" placeholder="e.g. Baby clothes, size 6-12 months, for a boy"></textarea>
-      <span class="request-hint" data-en="One type of item only, for example baby clothes. Please do not list different things. You can make a new request for each one." data-ar="نوع واحد من الأغراض فقط، مثل ملابس الأطفال. من فضلك لا تكتب أشياء مختلفة. يمكنك إنشاء طلب جديد لكل غرض." >One type of item only, for example baby clothes. Please do not list different things. You can make a new request for each one.</span>
+      <label data-en="Give it a short headline" data-ar="أعطِه عنواناً قصيراً">Give it a short headline</label>
+      <input type="text" class="request-textarea" id="requestTitle" maxlength="60" style="min-height:0!important;" data-en-placeholder="e.g. Baby clothes, 6-12 months" data-ar-placeholder="مثال: ملابس أطفال، 6-12 شهراً" placeholder="e.g. Baby clothes, 6-12 months">
+      <span class="request-hint" data-en="One type of item only, for example baby clothes. Please do not list different things. You can make a new request for each one." data-ar="نوع واحد من الأغراض فقط، مثل ملابس الأطفال. من فضلك لا تكتب أشياء مختلفة. يمكنك إنشاء طلب جديد لكل غرض.">One type of item only, for example baby clothes. Please do not list different things. You can make a new request for each one.</span>
+    </div>
+    <div class="field-group">
+      <label data-en="Tell us more" data-ar="أخبرنا المزيد">Tell us more</label>
+      <textarea class="request-textarea" id="requestDescription" maxlength="400" data-en-placeholder="e.g. I have a newborn boy and I am looking for clothes, size 0-6 months" data-ar-placeholder="مثال: لدي مولود جديد وأبحث عن ملابس، مقاس 0-6 أشهر" placeholder="e.g. I have a newborn boy and I am looking for clothes, size 0-6 months"></textarea>
       <div class="req-tip"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span><span data-en="Tip: Tell us a little about your situation. Explaining your circumstances may help you get more support from the community." data-ar="نصيحة: أخبرنا قليلاً عن وضعك. شرح ظروفك قد يساعدك على الحصول على دعم أكبر من المجتمع.">Tip: Tell us a little about your situation. Explaining your circumstances may help you get more support from the community.</span></div>
     </div>
     <div class="field-group">
@@ -641,20 +645,21 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
     const errEl = document.getElementById('formError');
     errEl.style.display = 'none';
     const description = document.getElementById('requestDescription').value.trim();
+    const title = document.getElementById('requestTitle').value.trim();
 
     if (!canSubmit){
       errEl.textContent = currentLang === 'ar' ? 'لقد وصلت إلى حدك الشهري.' : "You've reached your monthly limit.";
       errEl.style.display = 'block';
       return;
     }
-    if (!selectedCategory || !description){
-      errEl.textContent = currentLang === 'ar' ? 'يرجى اختيار فئة وكتابة وصف.' : 'Please select a category and write a description.';
+    if (!selectedCategory || !title || !description){
+      errEl.textContent = currentLang === 'ar' ? 'يرجى اختيار فئة وكتابة عنوان ووصف.' : 'Please select a category, add a headline and write a description.';
       errEl.style.display = 'block';
       return;
     }
 
     // One request = one type of item (e.g. baby clothes), not a list of different things
-    const looksLikeList = /(\s(and|plus|also|or)\s|&|\+|;|\n|\s\/\s|\sو\s)/i.test(description) || (description.match(/[,،]/g) || []).length > 2;
+    const looksLikeList = /(\s(and|plus|also|or)\s|&|\+|;|\n|\s\/\s|\sو\s)/i.test(title) || (title.match(/[,،]/g) || []).length > 1;
     if (looksLikeList){
       errEl.textContent = currentLang === 'ar'
         ? 'من فضلك اطلب نوعاً واحداً من الأغراض في كل طلب، مثل ملابس الأطفال. يمكنك إنشاء طلب جديد لكل غرض آخر.'
@@ -668,6 +673,7 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
     const { error } = await sb.from('share_care_requests').insert({
       requester_user_id: currentUserId,
       category: selectedCategory,
+      title: title,
       description: description,
       photo_url: requestPhotoUrl
     });
@@ -680,6 +686,7 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
     }
 
     document.getElementById('requestDescription').value = '';
+    document.getElementById('requestTitle').value = '';
     document.querySelectorAll('.cat-select-chip').forEach(c => c.classList.remove('selected'));
     selectedCategory = null;
     requestPhotoUrl = null;

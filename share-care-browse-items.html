@@ -542,6 +542,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
       card.innerHTML = `
         ${photoInner}
         <span class="request-browse-cat">${currentLang === 'ar' ? meta.ar : meta.en}</span>
+        ${req.title ? `<div class="request-browse-title" style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:19px;line-height:1.25;color:#0B5A24;margin:4px 0 6px;">${escHtml(req.title)}</div>` : ''}
         <div class="request-browse-desc">${req.description}</div>
         <div class="request-browse-meta">${timeAgo(req.created_at)}</div>
         <button type="button" class="request-claim-btn" data-request-id="${req.id}" data-en="Claim &amp; Chat" data-ar="اطلب المطابقة وابدأ المحادثة">${currentLang === 'ar' ? 'اطلب المطابقة وابدأ المحادثة' : 'Claim & Chat'}</button>
@@ -576,7 +577,7 @@ html[dir="rtl"] footer{flex-direction:row-reverse;}
         .order('created_at', { ascending: false }),
       sb.from('distribution_locations').select('name, lat, lng').eq('active', true),
       sb.from('share_care_requests')
-        .select('id, category, description, created_at, status, photo_url')
+        .select('id, category, title, description, created_at, status, photo_url')
         .eq('status', 'open')
         .order('created_at', { ascending: false }),
       sb.auth.getSession()
