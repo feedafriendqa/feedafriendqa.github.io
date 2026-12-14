@@ -428,6 +428,7 @@ html[dir="rtl"] .request-card{flex-direction:row-reverse;}
   async function load(){
     const { data: { session } } = await sb.auth.getSession();
     me = session ? session.user.id : null;
+    if (!me){ location.replace('share-care-login.html?redirect=' + encodeURIComponent('share-care-request-detail.html?id=' + (reqId || ''))); return; }
     if (reqId){
       const { data } = await sb.from('share_care_requests')
         .select('id, category, title, description, photo_url, status, created_at, requester_user_id, rejection_reason').eq('id', reqId).maybeSingle();
