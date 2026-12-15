@@ -727,6 +727,18 @@ button[type=submit].submit-btn:hover{background:#A845D6!important;}
     const scannedMembers = members.filter(m => m.qid_number);
     const householdSize = scannedMembers.length;
 
+    // One account per family: stop here if anyone listed in this household already belongs to another account.
+    const { data: hhConflict } = await sb.rpc('sc_household_conflict', {
+      p_qids: scannedMembers.filter(m => m.relationship !== 'roommate').map(m => m.qid_number)
+    });
+    if (hhConflict === true) {
+      submitBtn.disabled = false;
+      alert(currentLang === 'ar'
+        ? 'يوجد بالفعل حساب في «شارك و اهتم» لشخص من أسرتك (حساب واحد لكل أسرة). يرجى تسجيل الدخول بذلك الحساب، أو التواصل مع فريقنا إذا كنت تعتقد أن هذا خطأ.'
+        : 'Someone in your household already has a Share & Care account (one account per family). Please log in with that account, or contact our team if you think this is a mistake.');
+      return;
+    }
+
     const { data: inserted, error } = await sb.from('share_care_receivers').insert({
       user_id: currentUserId,
       username: username,
