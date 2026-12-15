@@ -939,6 +939,8 @@ button[type=submit].submit-btn:hover{background:#A845D6!important;}
     if (EDIT_ID) {
       const it = items[0], loc = document.getElementById('location').value.trim(), errEl = document.getElementById('formError');
       if (!it || !it.title || !it.category || !loc) { errEl.textContent = currentLang === 'ar' ? 'يرجى إكمال الاسم والفئة والموقع.' : 'Please add a name, a category and a location.'; errEl.style.display = 'block'; return; }
+      const editRuleMsg = ScRules.blockers((it.title || '') + ' ' + (it.description || ''), currentLang);
+      if (editRuleMsg) { errEl.textContent = editRuleMsg; errEl.style.display = 'block'; return; }
       errEl.style.display = 'none';
       const btn = document.getElementById('submitBtn'); btn.disabled = true;
       const { error: rpcErr } = await sb.rpc('sc_edit_item', {
@@ -964,6 +966,13 @@ button[type=submit].submit-btn:hover{background:#A845D6!important;}
     const errorEl = document.getElementById('formError');
 
     if (!whatsapp || !location || validItems.length === 0 || !quotaInfo || !quotaInfo.can_post) {
+      errorEl.textContent = errorEl.getAttribute(currentLang === 'ar' ? 'data-ar' : 'data-en');
+      errorEl.style.display = 'block';
+      return;
+    }
+    const postRuleMsg = ScRules.blockers(validItems.map(i => (i.title || '') + ' ' + (i.description || '')).join(' '), currentLang);
+    if (postRuleMsg) {
+      errorEl.textContent = postRuleMsg;
       errorEl.style.display = 'block';
       return;
     }
@@ -1045,5 +1054,6 @@ button[type=submit].submit-btn:hover{background:#A845D6!important;}
   }
 </script>
 <script src="share-care-badge.js" defer></script>
+<script src="share-care-rules.js"></script>
 </body>
 </html>

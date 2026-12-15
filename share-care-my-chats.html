@@ -411,6 +411,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
       </div>
     </div>
     <div class="qr-bar" id="quickReplies" aria-label="Quick replies"></div>
+    <div id="ruleWarn" style="display:none;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:#FFF6DC;color:#5a4a10;font-size:12.5px;line-height:1.45;"></div>
     <div class="chat-input-row">
       <button type="button" class="addr-btn" id="addrBtn" aria-label="Share a location"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="3"/></svg></span></button>
       <input type="text" id="chatInput" data-en-placeholder="Type a message..." data-ar-placeholder="اكتب رسالة..." placeholder="Type a message...">
@@ -959,11 +960,25 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
     document.getElementById('addrPanel').classList.remove('open');
   });
 
+  let warnedBody = null;
   async function sendMessage(){
     const input = document.getElementById('chatInput');
     const body = input.value.trim();
     const conversationKey = activeInterestId || activeRequestId;
     if (!body || !conversationKey) return;
+    // Gentle nudge (not a block): the Community Guidelines ask members to keep chats on Share & Care and out of money or medication.
+    const rf = ScRules.check(body);
+    const warnEl = document.getElementById('ruleWarn');
+    if ((rf.phone || rf.medication || rf.money || rf.contact) && warnedBody !== body) {
+      warnedBody = body;
+      warnEl.textContent = currentLang === 'ar'
+        ? 'تذكير: إرشادات المجتمع تمنع طلب المال أو عرض الأدوية، وتطلب إبقاء التواصل داخل شارك و اهتم ما لم يدعُك المتبرع. اضغط إرسال مرة أخرى للمتابعة.'
+        : 'Reminder: our Community Guidelines don\'t allow requests for money or medication, and ask you to keep chatting here unless the donor invites you to share contact details. Press send again to send anyway.';
+      warnEl.style.display = 'block';
+      return;
+    }
+    warnedBody = null;
+    warnEl.style.display = 'none';
     input.value = '';
     const payload = { sender_user_id: currentUserId, body: body };
     payload[messageFilterColumn()] = conversationKey;
@@ -1266,6 +1281,7 @@ html[dir="rtl"] .msg-bubble.received{align-self:flex-end;border-bottom-left-radi
   }
 </script>
 <script src="share-care-badge.js" defer></script>
+<script src="share-care-rules.js"></script>
 <script src="share-care-translate.js"></script>
 </body>
 </html>

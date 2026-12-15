@@ -445,7 +445,7 @@ async function viewItems() {
       <div class="card-photo" ${pu ? `data-photo="${esc(pu)}"` : ''}>${photoBox(i.photo_url)}</div>
       <div class="card-body">
         <h3>${esc(i.title)}</h3>
-        <div class="badges">${badge(i.status)}${suspUntil(i.poster_suspended_until) ? `<span class="badge b-removed">Poster suspended until ${suspUntil(i.poster_suspended_until)}</span>` : ''}<span class="badge">${esc(label(i.category))}</span><span class="badge">${esc(label(i.condition))}</span>${i.delivery_available ? '<span class="badge">Delivery offered</span>' : ''}</div>
+        <div class="badges">${ruleBadges((i.title || '') + ' ' + (i.description || ''))}${badge(i.status)}${suspUntil(i.poster_suspended_until) ? `<span class="badge b-removed">Poster suspended until ${suspUntil(i.poster_suspended_until)}</span>` : ''}<span class="badge">${esc(label(i.category))}</span><span class="badge">${esc(label(i.condition))}</span>${i.delivery_available ? '<span class="badge">Delivery offered</span>' : ''}</div>
         <p class="desc">${esc(i.description)}</p>
         <div class="meta"><b>${esc(i.poster_name || 'Unknown poster')}</b>${i.poster_phone ? ' · ' + waLink(i.poster_phone) : ''}${i.poster_email ? '<br>' + esc(i.poster_email) : ''}<br>${esc(i.location || i.poster_location || '')}<br>Posted ${fmt(i.created_at)}${i.interest_count ? ` · ${i.interest_count} interested` : ''}</div>
         ${i.rejection_reason ? `<div class="reason">Reason: ${esc(i.rejection_reason)}</div>` : ''}
@@ -478,7 +478,7 @@ async function viewRequests() {
       ${pu ? `<div class="card-photo" data-photo="${esc(pu)}">${photoBox(r.photo_url)}</div>` : ''}
       <div class="card-body">
         <h3>${esc(r.title || label(r.category))}</h3>
-        <div class="badges">${badge(r.status)}${r.title ? `<span class="badge">${esc(label(r.category))}</span>` : ''}${suspUntil(r.requester_suspended_until) ? `<span class="badge b-removed">Member suspended until ${suspUntil(r.requester_suspended_until)}</span>` : ''}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
+        <div class="badges">${ruleBadges((r.title || '') + ' ' + (r.description || ''))}${badge(r.status)}${r.title ? `<span class="badge">${esc(label(r.category))}</span>` : ''}${suspUntil(r.requester_suspended_until) ? `<span class="badge b-removed">Member suspended until ${suspUntil(r.requester_suspended_until)}</span>` : ''}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
         <p class="desc">${esc(r.description)}</p>
         <div class="meta"><b>${esc(r.requester_name || 'Unknown')}</b>${r.requester_phone ? ' · ' + waLink(r.requester_phone) : ''}${r.requester_email ? '<br>' + esc(r.requester_email) : ''}<br>Requested ${fmt(r.created_at)}${r.claimer_name ? `<br>Claimed by <b>${esc(r.claimer_name)}</b> ${fmt(r.claimed_at)}` : ''}</div>
         ${r.rejection_reason ? `<div class="reason">Reason: ${esc(r.rejection_reason)}</div>` : ''}
@@ -523,6 +523,16 @@ async function viewReceivers() {
     </div></div>`).join('')}</div>`;
 }
 
+function ruleBadges(text) {
+  const l = window.ScRules ? ScRules.labels(text, 'en') : [];
+  return l.map((x) => `<span class="badge b-removed" title="Automatic check against the Community Guidelines. Please read the post.">&#9873; ${esc(x)}</span>`).join('');
+}
+function noShowBadge(all, r) {
+  if (!r.reported_user_id) return '';
+  const n = all.filter((x) => x.reported_user_id === r.reported_user_id && x.status !== 'dismissed').length;
+  return n >= 3 ? ` <span class="badge b-removed">${n} no-show reports. Consider a suspension review</span>` : '';
+}
+
 async function viewReports() {
   const f = flt.reports;
   const all = await rpc('sc_admin_list_reports');
@@ -530,7 +540,7 @@ async function viewReports() {
   const bar = filtersHtml([['pending', `Pending (${all.filter((r) => r.status === 'pending').length})`], ['upheld', 'Upheld'], ['dismissed', 'Dismissed'], ['all', `All (${all.length})`]]);
   if (!list.length) return bar + empty('No no-show reports.');
   return bar + list.map((r) => `<div class="row-card"><div class="info">
-    <b>${esc(r.reported_name || 'Unknown')}</b> reported by ${esc(r.reporter_name || 'Unknown')} ${badge(r.status)}
+    <b>${esc(r.reported_name || 'Unknown')}</b> reported by ${esc(r.reporter_name || 'Unknown')} ${badge(r.status)}${noShowBadge(all, r)}
     <div class="meta">${r.item_title ? 'Item: <b>' + esc(r.item_title) + '</b><br>' : ''}${r.request_text ? 'Request: ' + esc(r.request_text) + '<br>' : ''}${r.reported_phone ? waLink(r.reported_phone) + ' · ' : ''}${fmt(r.created_at)}${r.reported_suspended_until && new Date(r.reported_suspended_until) > new Date() ? `<br><b>Suspended until ${fmt(r.reported_suspended_until)}</b>` : ''}</div>
     ${r.admin_notes ? `<div class="meta">Notes: ${esc(r.admin_notes)}</div>` : ''}
     ${r.evidence_path ? `<button class="btn btn-soft" style="margin-top:6px" data-evidence="${esc(r.evidence_path)}">View evidence</button>` : ''}
@@ -696,5 +706,6 @@ async function handleAct(btn) {
   if (data.session) await enter(); else showLogin();
 })();
 </script>
+<script src="share-care-rules.js"></script>
 </body>
 </html>
