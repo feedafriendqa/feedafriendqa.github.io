@@ -112,3 +112,6 @@ grant execute on function public.bfg_is_staff() to authenticated;
 
 -- who submitted the book (shown in the admin queue)
 alter table public.bfg_stock add column if not exists created_by_name text;
+
+-- 2026-12-16: public volunteer access (name + number) via edge function bfg-public; tables bfg_volunteers, bfg_public_usage, bfg_settings; created_by_phone; insert guard trigger.
+-- (applied as migrations bfg_public_volunteer_access and bfg_public_insert_guard)
