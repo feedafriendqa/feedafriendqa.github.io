@@ -68,15 +68,6 @@
 <div style="flex:1"><div style="font:800 15px 'League Spartan',sans-serif;color:#0b2f20">FAF tote bag</div><div style="display:flex;align-items:baseline;gap:6px;font:600 12px 'Manrope',sans-serif"><span style="font:900 16px 'League Spartan',sans-serif;color:#146c43">QR 30</span><span style="color:#98a89e;text-decoration:line-through">QR 50</span><span style="background:#c0392b;color:#fff;font:800 10px 'Manrope',sans-serif;padding:2px 7px;border-radius:10px">SALE</span></div></div>
 <span style="min-width:30px;height:30px;padding:0 8px;border-radius:15px;background:#d9a441;color:#0b2f20;font:900 14px/30px 'League Spartan',sans-serif;text-align:center;visibility:{{ toteVis }}">{{ tote }}</span>
 </button>
-<div style="font:700 10.5px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.72);margin:20px 0 10px">Feed a Friend programmes · fixed price</div>
-<div style="display:flex;flex-direction:column;gap:8px">
-<sc-for list="{{ products }}" as="pr" hint-placeholder-count="4">
-<button onClick="{{ pr.add }}" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;border:2px solid {{ pr.bd }};background:{{ pr.bg }};cursor:pointer;text-align:left">
-<div style="flex:1"><div style="font:800 15px 'League Spartan',sans-serif;color:#0b2f20">{{ pr.label }}</div><div style="font:900 16px 'League Spartan',sans-serif;color:#146c43">QR {{ pr.price }}</div></div>
-<span style="min-width:30px;height:30px;padding:0 8px;border-radius:15px;background:#d9a441;color:#0b2f20;font:900 14px/30px 'League Spartan',sans-serif;text-align:center;visibility:{{ pr.qtyVis }}">{{ pr.qty }}</span>
-</button>
-</sc-for>
-</div>
 <div style="font:700 10.5px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.72);margin:20px 0 10px">Creations · type the price</div>
 <button onClick="{{ toggleCreation }}" style="width:100%;height:64px;border-radius:16px;border:2px dashed rgba(255,255,255,.4);background:rgba(255,255,255,.06);cursor:pointer;font:800 15px 'League Spartan',sans-serif;color:#fff">Add a creation</button>
 <sc-if value="{{ creationOpen }}" hint-placeholder-val="{{ false }}">
@@ -187,7 +178,7 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
-  static blank() { return { q: { 1: 0, 5: 0, 10: 0, 15: 0, 20: 0, 30: 0, 50: 0 }, tote: 0, prod: { newborn: 0, fridge: 0 }, creations: [], creationStr: '', creationOpen: false, others: [], otherStr: '', otherOpen: false, step: 'cart', method: null, given: 0, givenStr: '', name: '', email: '', phone: '', sending: false, err: '' }; }
+  static blank() { return { q: { 1: 0, 5: 0, 10: 0, 15: 0, 20: 0, 30: 0, 50: 0 }, tote: 0, prod: {}, creations: [], creationStr: '', creationOpen: false, others: [], otherStr: '', otherOpen: false, step: 'cart', method: null, given: 0, givenStr: '', name: '', email: '', phone: '', sending: false, err: '' }; }
   static COL = {
     1: { bg: '#ffffff', fg: '#0b2f20', bd: '#d7e3da' },
     5: { bg: '#2e9e5b', fg: '#ffffff', bd: 'rgba(255,255,255,.55)' },
@@ -216,8 +207,6 @@ class Component extends DCLogic {
       ring: q ? '0 0 0 3px #a9df49' : 'none',
       add: () => this.setState(x => ({ q: Object.assign({}, x.q, { [p]: x.q[p] + 1 }) })) }; });
     const PR = [
-      { id: 'newborn', label: 'Newborn Toiletries Kit', ar: 'حقيبة مستلزمات المولود', price: 110 },
-      { id: 'fridge', label: 'Fridge Refill', ar: 'تعبئة الثلاجة', price: 80 }
     ];
     const products = PR.map(p => { const q = s.prod[p.id]; return { label: p.label, price: p.price, qty: q, qtyVis: q ? 'visible' : 'hidden', bg: q ? '#fdf6e7' : '#ffffff', bd: q ? '#d9a441' : '#ffffff',
       add: () => this.setState(x => ({ prod: Object.assign({}, x.prod, { [p.id]: x.prod[p.id] + 1 }) })) }; });
