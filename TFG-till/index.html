@@ -187,13 +187,15 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
-  static blank() { return { q: { 1: 0, 5: 0, 10: 0, 15: 0, 20: 0 }, tote: 0, prod: { foodbox: 0, newborn: 0, sponsor: 0, formula: 0, fridge: 0 }, creations: [], creationStr: '', creationOpen: false, others: [], otherStr: '', otherOpen: false, step: 'cart', method: null, given: 0, givenStr: '', name: '', email: '', phone: '', sending: false, err: '' }; }
+  static blank() { return { q: { 1: 0, 5: 0, 10: 0, 15: 0, 20: 0, 30: 0, 50: 0 }, tote: 0, prod: { newborn: 0, fridge: 0 }, creations: [], creationStr: '', creationOpen: false, others: [], otherStr: '', otherOpen: false, step: 'cart', method: null, given: 0, givenStr: '', name: '', email: '', phone: '', sending: false, err: '' }; }
   static COL = {
     1: { bg: '#ffffff', fg: '#0b2f20', bd: '#d7e3da' },
     5: { bg: '#2e9e5b', fg: '#ffffff', bd: 'rgba(255,255,255,.55)' },
     10: { bg: '#f5c330', fg: '#0b2f20', bd: '#f5c330' },
     15: { bg: '#f08a24', fg: '#2a1600', bd: '#f08a24' },
-    20: { bg: '#2f7fd6', fg: '#ffffff', bd: '#2f7fd6' }
+    20: { bg: '#2f7fd6', fg: '#ffffff', bd: '#2f7fd6' },
+    30: { bg: '#c9ced4', fg: '#0b2f20', bd: '#c9ced4' },
+    50: { bg: '#e0b84f', fg: '#0b2f20', bd: '#e0b84f' }
   };
   state = Object.assign(Component.blank(), { seq: 1, last: null, loggedIn: false, login: { name: '', phone: '' }, vol: { name: '', phone: '' }, events: [], evId: '', evErr: '', ev: null });
   FN = 'https://xbxagukdvgyaoqvbqoic.supabase.co/functions/v1/bfg-souq-sale';
@@ -208,16 +210,13 @@ class Component extends DCLogic {
   fmt(n) { return 'QR ' + (Math.round(n * 100) / 100); }
   now(opts) { try { return new Date().toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Qatar' }, opts)); } catch (e) { return new Date().toDateString(); } }
   renderVals() {
-    const s = this.state, fmt = this.fmt, C = Component.COL, P = [1, 5, 10, 15, 20];
+    const s = this.state, fmt = this.fmt, C = Component.COL, P = [1, 5, 10, 15, 20, 30, 50];
     const up = p => this.setState(p);
     const prices = P.map(p => { const q = s.q[p], c = C[p]; return { price: p, qty: q, qtyVis: q ? 'visible' : 'hidden', bg: c.bg, fg: c.fg, bd: c.bd,
       ring: q ? '0 0 0 3px #a9df49' : 'none',
       add: () => this.setState(x => ({ q: Object.assign({}, x.q, { [p]: x.q[p] + 1 }) })) }; });
     const PR = [
-      { id: 'foodbox', label: 'November Food Box', ar: 'سلة غذاء نوفمبر', price: 110 },
       { id: 'newborn', label: 'Newborn Toiletries Kit', ar: 'حقيبة مستلزمات المولود', price: 110 },
-      { id: 'sponsor', label: 'Little Learners Sponsorship', ar: 'رعاية برنامج المتعلمين الصغار', price: 300 },
-      { id: 'formula', label: 'Baby Formula', ar: 'حليب أطفال', price: 110 },
       { id: 'fridge', label: 'Fridge Refill', ar: 'تعبئة الثلاجة', price: 80 }
     ];
     const products = PR.map(p => { const q = s.prod[p.id]; return { label: p.label, price: p.price, qty: q, qtyVis: q ? 'visible' : 'hidden', bg: q ? '#fdf6e7' : '#ffffff', bd: q ? '#d9a441' : '#ffffff',
