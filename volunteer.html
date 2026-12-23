@@ -787,6 +787,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
   const [toast,setToast]=useState(null);
   const [viewProf,setViewProf]=useState(null);
   const [editOpp,setEditOpp]=useState(null);
+  const [closeOpp,setCloseOpp]=useState(null);
   const [editingProfile,setEditingProfile]=useState(false);
   const [volSearch,setVolSearch]=useState("");
   const [volHistory,setVolHistory]=useState([]);
@@ -895,8 +896,14 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
     if(error){st("Error: "+error.message);return;}
     st("Declined."); load();
   };
-  const closeApplications=async o=>{
-    if(!window.confirm("Close applications for \""+o.title+"\"? No new volunteers will be able to sign up, and anyone still pending or on the waitlist will be emailed to let them know slots are full."))return;
+  const closeApplications=async(o,declinePending)=>{
+    setCloseOpp(null);
+    if(!declinePending){
+      const {error}=await sb.from("opportunities").update({signups_closed:true}).eq("id",o.id);
+      if(error){st("Error: "+error.message);return;}
+      st("Applications closed. Applicants kept."); load();
+      return;
+    }
     const sups=(oppSignups[o.id]||[]).filter(s=>s.status==="pending"||s.status==="waitlist");
     if(sups.length>0){
       const volunteers=sups.map(s=>({first_name:s.profiles?.first_name,email:s.profiles?.email})).filter(v=>v.email);
@@ -1519,6 +1526,17 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
             }} style={{background:DK,color:"#fff",border:"none",borderRadius:12,padding:"14px",fontSize:15,fontWeight:700,cursor:"pointer",width:"100%",marginTop:20,fontFamily:BF}}>Submit Application →</button>
           </div>
         </div>}
+        {closeOpp&&<div onClick={()=>setCloseOpp(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,padding:20,width:"100%",maxWidth:360,color:DK}}>
+            <div style={{fontWeight:700,fontSize:16,fontFamily:BF,marginBottom:6}}>Close applications for "{closeOpp.title}"?</div>
+            <p style={{fontSize:13,color:MT,marginBottom:14}}>No new volunteers will be able to sign up.</p>
+            <button onClick={()=>closeApplications(closeOpp,false)} style={{display:"block",width:"100%",background:"#DCFCE7",color:"#166534",border:"none",borderRadius:8,padding:"10px 12px",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:4}}>Close and keep applicants</button>
+            <p style={{fontSize:11,color:MT,marginBottom:12}}>Pending and waitlisted people stay. No emails are sent.</p>
+            <button onClick={()=>closeApplications(closeOpp,true)} style={{display:"block",width:"100%",background:"#FEE2E2",color:"#DC2626",border:"none",borderRadius:8,padding:"10px 12px",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:4}}>Close and decline pending</button>
+            <p style={{fontSize:11,color:MT,marginBottom:12}}>Pending and waitlisted people are removed and emailed that slots are full.</p>
+            <button onClick={()=>setCloseOpp(null)} style={{display:"block",width:"100%",background:"none",color:MT,border:"1px solid "+BR,borderRadius:8,padding:"8px 12px",fontSize:13,cursor:"pointer"}}>Cancel</button>
+          </div>
+        </div>}
         {opps.map(o=>{
           const p=gp(o.project);
           const sups=oppSignups[o.id]||[];
@@ -1579,7 +1597,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                 }} style={{background:"#DBEAFE",color:"#1D4ED8",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>⬇ Export</button>
                 <button onClick={async()=>{if(!window.confirm("Archive this event? It will be hidden but kept in the database."))return;const{error}=await sb.from("opportunities").update({archived:true}).eq("id",o.id);if(error){st("Error: "+error.message);return;}st("Event archived.");load();}} style={{background:"#FEF3C7",color:"#D97706",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Archive</button>
                 {o.signups_closed?<button onClick={()=>reopenApplications(o)} style={{background:"#DCFCE7",color:"#166534",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Reopen Applications</button>
-                :<button onClick={()=>closeApplications(o)} style={{background:"#F1F5F9",color:MT,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Close Applications</button>}
+                :<button onClick={()=>setCloseOpp(o)} style={{background:"#F1F5F9",color:MT,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Close Applications</button>}
                 <button onClick={()=>delOpp(o.id,o.title,o.project)} style={{background:"#FEE2E2",color:"#DC2626",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Cancel Event</button>
               </div>}
             </div>
