@@ -1867,6 +1867,11 @@ function toWesternDigits(val) {
 // We let the browser display what the user typed natively.
 // Remove old conversion-on-input behaviour.
 
+// Saves phone numbers without spaces or dashes ("5072 1144" -> "50721144").
+function cleanPhone(val) {
+  return toWesternDigits(val || '').replace(/[\s\-()]/g, '');
+}
+
 function lookupZoneArea(val) {
   var n = parseInt(val);
   if (!n) return;
@@ -2005,7 +2010,7 @@ function collectMembers() {
       baby_gender: get('m' + i + '-baby-gender'),
       // Phone/WhatsApp for adults 18+ (validated in validateApplication, so it must also be sent;
       // it was collected and checked but never included here, so it was never saved).
-      whatsapp: toWesternDigits(get('m' + i + '-phone').trim()) || null
+      whatsapp: cleanPhone(get('m' + i + '-phone')) || null
     });
     formIndices.push(i);
   }
@@ -2306,7 +2311,7 @@ function doSubmitApplication(btn, members, memberFormIndices, docSnapshot) {
     sponsor: getVal('inp-sponsor'),
     qid_expiry: getVal('inp-expiry') || null,
     dob: getVal('inp-dob') || null,
-    whatsapp: toWesternDigits(getVal('inp-whatsapp')),
+    whatsapp: cleanPhone(getVal('inp-whatsapp')),
     email: getVal('inp-email') || null,
     preferred_lang: getRadio('pref-lang'),
     applicant_role: getRadio('applicant-role'),

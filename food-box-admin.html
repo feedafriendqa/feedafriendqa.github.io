@@ -1565,8 +1565,17 @@ function toggleMyCases(btn) {
   filterApps();
 }
 
+// When the search looks like a phone number, compare digits only, so
+// "5072 1144", "50721144" and "+974 5072-1144" all find the same person.
+function phoneMatches(num, q) {
+  var typed = toWesternDigits(q);
+  if (!/^[\d\s+\-()]+$/.test(typed)) return false;
+  var want = typed.replace(/\D/g, '');
+  return !!want && toWesternDigits(num || '').replace(/\D/g, '').indexOf(want) !== -1;
+}
+
 function filterApps() {
-  var q = document.getElementById('search-box').value.toLowerCase();
+  var q = document.getElementById('search-box').value.toLowerCase().trim();
   var filtered = allApps.filter(function(a) {
     var status = resolveStatus(a);
     if (!q) {
@@ -1587,7 +1596,7 @@ function filterApps() {
     if (!q) return true;
     if ((a.full_name_en||a.full_name||'').toLowerCase().includes(q) ||
         (a.qid_number||'').includes(q) ||
-        (a.whatsapp||'').includes(q) ||
+        (a.whatsapp||'').includes(q) || phoneMatches(a.whatsapp, q) ||
         (a.area||'').toLowerCase().includes(q) ||
         (a.nationality||'').toLowerCase().includes(q)) return true;
     // Also match household members (e.g. a pregnant wife or a child
@@ -1596,7 +1605,7 @@ function filterApps() {
     return mems.some(function(m) {
       return (m.full_name_en||m.full_name||'').toLowerCase().includes(q) ||
              (m.qid_number||'').includes(q) ||
-             (m.whatsapp||'').includes(q);
+             (m.whatsapp||'').includes(q) || phoneMatches(m.whatsapp, q);
     });
   });
   renderTable(filtered);
@@ -5644,6 +5653,7 @@ function saveSection(id, fieldMap) {
     else if (val === '') val = null; // plain text fields: blank -> null, not '' (qid_number has a
                                        // UNIQUE constraint, and multiple rows with '' collide with
                                        // each other even though multiple NULLs do not)
+    if (col === 'whatsapp' && val) val = toWesternDigits(val).replace(/[\s\-()]/g, '') || null;
     payload[col] = val;
   });
   var app = allApps.find(function(a){return a.id===id;});
@@ -6199,7 +6209,7 @@ function saveEditedMember(appId, memberId) {
     qid_expiry: document.getElementById(s + '-expiry').value || null,
     gender: document.getElementById(s + '-gender').value || null,
     role: role,
-    whatsapp: document.getElementById(s + '-whatsapp').value.trim() || null,
+    whatsapp: toWesternDigits(document.getElementById(s + '-whatsapp').value).replace(/[\s\-()]/g, '') || null,
     sponsor: document.getElementById(s + '-sponsor').value.trim() || null,
     diaper_size: diaperVisible ? (document.getElementById(s + '-diaper').value || null) : null,
     needs_formula: formulaVisible ? (document.getElementById(s + '-formula').value || null) : null,
@@ -6611,7 +6621,7 @@ function proceedSaveNewMember(appId, name, role) {
     qid_expiry: document.getElementById(s + '-expiry').value || null,
     gender: document.getElementById(s + '-gender').value || null,
     role: role,
-    whatsapp: document.getElementById(s + '-whatsapp').value.trim() || null,
+    whatsapp: toWesternDigits(document.getElementById(s + '-whatsapp').value).replace(/[\s\-()]/g, '') || null,
     sponsor: document.getElementById(s + '-sponsor').value.trim() || null,
     doc_type: state.docType || 'qid',
     is_attending_school: schoolVisible ? (document.getElementById(s + '-school').value || null) : null,
