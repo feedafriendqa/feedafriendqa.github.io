@@ -197,6 +197,7 @@ body.lang-ar .fam-delivery-btn{font-family:"Cairo","Manrope",sans-serif}
       <span data-en="Matched to your preferences" data-ar="مطابقة لتفضيلاتك">Matched to your preferences</span>
       <span class="match-count" id="match-count">10 friends</span>
     </div>
+    <div id="smallest-note" style="display:none;margin:10px 0 0;padding:12px 14px;background:#FFF7E6;border:1px solid #F5D9A0;border-radius:10px;font-size:13px;line-height:1.5;color:#7A4B00"></div>
     <div id="match-notice" style="display:none;margin:10px 0 0;padding:12px 14px;background:#FFF7E6;border:1px solid #F5D9A0;border-radius:10px;font-size:13px;line-height:1.5;color:#7A4B00"></div>
   </div>
 
@@ -521,7 +522,21 @@ function pickVisibleFamilies(pool){
   return picked;
 }
 
+// Every friend is sponsored in full, so when even the smallest one needs more
+// boxes than the sponsor chose, say so up front.
+function updateSmallestNote(){
+  var el = document.getElementById("smallest-note");
+  var min = FRIENDS.length ? Math.min.apply(null, FRIENDS.map(function(f){ return f.boxesNeeded; })) : 0;
+  if(poolState !== "ready" || min <= targetBoxes){ el.style.display = "none"; return; }
+  var isAr = document.body.classList.contains("lang-ar");
+  el.textContent = isAr
+    ? "أصغر احتياج متاح حالياً هو " + (min === 2 ? "صندوقان" : min + " صناديق") + " (" + (min * 100) + " ريال)."
+    : "Our smallest match right now is " + min + " boxes (QAR " + (min * 100) + ").";
+  el.style.display = "block";
+}
+
 function renderFamilies(){
+  updateSmallestNote();
   var grid = document.getElementById("fam-grid");
   var isAr = document.body.classList.contains("lang-ar");
 
@@ -707,6 +722,7 @@ function setFamilyDelivery(id, method){
 }
 
 function updateCounter(){
+  updateSmallestNote();
   var picked = totalPicked();
   document.getElementById("boxes-picked").textContent = picked;
   document.getElementById("boxes-target").textContent = targetBoxes;
