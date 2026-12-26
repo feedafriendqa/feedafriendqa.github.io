@@ -490,34 +490,56 @@ function effLangCode(f){
 function pickVisibleFamilies(pool){
   if(!pool.length) return [];
   var hasAreaPref = prefs.delivery === "self" && prefs.areas && prefs.areas.length;
-  // Ideal household size for this pledge, clamped to the realistic range
-  // boxesNeeded actually takes (1-4, since it's ceil(household_size/4)).
-  var idealSize = Math.min(4, Math.max(1, Math.round(targetBoxes / 3)));
-
   var wantLang = wantedFamilyLang();
   var ranked = pool.map(function(f){
     return {
       f: f,
       areaRank: hasAreaPref ? (prefAreaRank(f.area) < 99 ? 0 : 1) : 0,
       langRank: (wantLang && effLangCode(f) !== wantLang) ? 1 : 0,
-      sizeDiff: Math.abs(f.boxesNeeded - idealSize),
       jitter: Math.random()
     };
   });
   ranked.sort(function(a, b){
     if(a.langRank !== b.langRank) return a.langRank - b.langRank;
     if(a.areaRank !== b.areaRank) return a.areaRank - b.areaRank;
-    if(a.sizeDiff !== b.sizeDiff) return a.sizeDiff - b.sizeDiff;
     return a.jitter - b.jitter;
   });
 
+  // Show a MIX of box sizes, so the sponsor can add up to their exact number
+  // (e.g. 3 + 2 for 5). Sizes bigger than the pledge are left out, unless
+  // nothing that small is waiting.
+  var smallest = Math.min.apply(null, pool.map(function(f){ return f.boxesNeeded; }));
+  var maxSize = Math.max(targetBoxes, smallest);
   var capBoxes = targetBoxes + 5;
   var picked = [];
   var sum = 0;
-  for(var i = 0; i < ranked.length; i++){
-    picked.push(ranked[i].f);
-    sum += ranked[i].f.boxesNeeded;
-    if(sum >= capBoxes) break;
+  // Language / area matches go first; others only fill what is left.
+  [[0,0],[0,1],[1,0],[1,1]].forEach(function(tier){
+    var bySize = {};
+    ranked.forEach(function(r){
+      if(r.langRank !== tier[0] || r.areaRank !== tier[1] || r.f.boxesNeeded > maxSize) return;
+      (bySize[r.f.boxesNeeded] = bySize[r.f.boxesNeeded] || []).push(r.f);
+    });
+    var sizes = Object.keys(bySize).map(Number).sort(function(a, b){ return a - b; });
+    var more = true;
+    while(more && sum < capBoxes){
+      more = false;
+      for(var i = 0; i < sizes.length && sum < capBoxes; i++){
+        var f = bySize[sizes[i]].shift();
+        if(f){ picked.push(f); sum += f.boxesNeeded; more = true; }
+      }
+    }
+  });
+
+  // If the list still can't make the exact number but the full pool can,
+  // add the friends that do.
+  var shown = pickBestCombo(picked, targetBoxes);
+  var total = function(list){ return list.reduce(function(n, f){ return n + f.boxesNeeded; }, 0); };
+  if(total(shown.friends) !== targetBoxes){
+    var exact = pickBestCombo(ranked.map(function(r){ return r.f; }), targetBoxes);
+    if(total(exact.friends) === targetBoxes){
+      exact.friends.forEach(function(f){ if(picked.indexOf(f) < 0) picked.push(f); });
+    }
   }
   return picked;
 }
