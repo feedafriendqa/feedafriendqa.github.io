@@ -3905,6 +3905,9 @@ function loadMessagesView() {
     .then(function(json) {
       loadingEl.style.display = 'none';
       var msgs = json.messages || [];
+      return apiHeadersAsync().then(function(h) {
+        return fetch(SUPABASE_URL + '/rest/v1/rpc/thankyou_public_ids', { method: 'POST', headers: h, body: '{}' });
+      }).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; }).then(function(publicIds) {
       // The nav badge always reflects the pending count, regardless of which
       // sub-tab is open, so it's a reliable "needs attention" signal — refresh
       // it here on the pending load, and leave it alone on the approved load.
@@ -3932,11 +3935,13 @@ function loadMessagesView() {
           '<div style="font-size:12px;color:#888;margin-bottom:10px;">' + when + '</div>' +
           (m.message ? '<div style="background:var(--bg,#f7f7f2);border-radius:8px;padding:12px;margin-bottom:10px;font-style:italic;">' + m.message.replace(/</g, '&lt;') + '</div>' : '') +
           (m.photo_url ? '<a href="' + m.photo_url + '" target="_blank"><img src="' + m.photo_url + '" style="max-width:200px;border-radius:8px;margin-bottom:10px;display:block;"/></a>' : '') +
+          (!publicIds ? '' : '<div style="font-size:12px;margin-bottom:10px;">' + (publicIds.indexOf(m.id) > -1 ? '🌐 OK to share anonymously on website' : '🔒 Sponsor only') + '</div>') +
           (isApproved ? '<div style="font-size:12px;font-weight:700;color:var(--green);">✓ Sent to sponsor</div>' :
             ('<button class="btn-comment" style="background:var(--green);color:#fff;border:none;margin-right:8px;" onclick="moderateThankyou(\'' + m.id + '\',true)">✓ Approve &amp; send</button>' +
              '<button class="btn-comment" style="background:#fff;color:#b3261e;border:1.5px solid #b3261e;" onclick="moderateThankyou(\'' + m.id + '\',false)">✕ Reject</button>')) +
           '</div>';
       }).join('');
+      });
     }).catch(function(e) { loadingEl.style.display = 'none'; emptyEl.textContent = 'Could not load messages: ' + e.message; emptyEl.style.display = ''; });
 }
 

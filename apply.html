@@ -426,6 +426,10 @@ body.ar{direction:rtl;}
       <p id="ty-photo-confirm-label">Photo attached ✓</p>
       <button class="btn btn-back" type="button" onclick="clearThankyouPhoto()" id="ty-remove-photo-btn">Remove photo</button>
     </div>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13px;line-height:1.5;text-transform:none;letter-spacing:0;cursor:pointer">
+      <input type="checkbox" id="chk-ty-public" style="width:20px;height:20px;flex:0 0 20px;margin:0">
+      <span id="lbl-ty-public">You can also share my message and photo anonymously on the Feed a Friend website (optional)</span>
+    </label>
     <button class="btn btn-green" id="ty-submit-btn" style="margin-top:14px;" onclick="submitThankyou()">
       <span id="ty-submit-text">Send thank-you →</span>
     </button>
@@ -516,8 +520,10 @@ var T = {
     'ty-photo-confirm-label': 'Photo attached ✓',
     'ty-remove-photo-btn': 'Remove photo',
     'ty-back-btn': '← Back',
+    'lbl-ty-public': 'You can also share my message and photo anonymously on the Feed a Friend website (optional)',
   },
   ar: {
+    'lbl-ty-public': 'يمكنكم أيضاً نشر رسالتي وصورتي دون ذكر اسمي على موقع Feed a Friend (اختياري)',
     'hero-title': 'صندوق طعامي',
     'hero-sub': 'فيد أ فريند · قطر',
     'home-q': 'ماذا تريد أن تفعل؟',
@@ -1186,6 +1192,7 @@ var DIAPER_SIZE_LABELS_AR = {
 function openThankyou() {
   document.getElementById('inp-ty-message').value = '';
   thankyouPhotoFile = null;
+  document.getElementById('chk-ty-public').checked = false;
   document.getElementById('ty-photo-zone').style.display = 'block';
   document.getElementById('ty-photo-confirm').style.display = 'none';
   document.getElementById('ty-err').classList.remove('show');
@@ -1240,6 +1247,11 @@ async function submitThankyou() {
       btn.disabled = false;
       document.getElementById('ty-submit-text').textContent = ar ? 'إرسال الشكر ←' : 'Send thank-you →';
       return;
+    }
+    if (d.id && document.getElementById('chk-ty-public').checked) {
+      // Records the friend's opt-in to public sharing. The message is already sent either way.
+      var consent = await sb.rpc('set_thankyou_public_ok', { p_message_id: d.id });
+      if (consent.error) console.error('consent not saved:', consent.error.message);
     }
     currentApp.thanked_at = new Date().toISOString();
     showScreen('screen-status');
