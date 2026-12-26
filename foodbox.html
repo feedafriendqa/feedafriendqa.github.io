@@ -378,6 +378,7 @@ body.lang-ar .cta-btn{font-size:14px;padding:15px 16px}
 .ed-card{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--glass-2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 @media(min-width:640px){.ed-card{border-radius:14px}}
 .photo-ph{position:relative;aspect-ratio:4/3;background-color:rgba(255,255,255,.03);background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 2px,transparent 2px 15px)}
+.photo-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .photo-ph .cap{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:5px;padding:3px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:7px;color:var(--muted);white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:640px){.photo-ph .cap{border-radius:6px;padding:5px 10px;font-size:10.5px;max-width:none}}
 .ed-card-body{padding:9px 8px}
@@ -553,7 +554,7 @@ body.lang-ar .ed-t{line-height:1.5}
     </div>
     <div class="ed-grid">
       <div class="ed-card">
-        <div class="photo-ph"><span class="cap" data-en="photo: box contents flat-lay" data-ar="صورة: محتويات الصندوق">photo: box contents flat-lay</span></div>
+        <div class="photo-ph"><img src="foodbox-step1.jpg" alt="Groceries packed inside a food box" loading="lazy"></div>
         <div class="ed-card-body">
           <div class="ed-step" data-en="STEP 01" data-ar="الخطوة ١">STEP 01</div>
           <div class="ed-t" data-en="Rice, oil, lentils, dates" data-ar="أرز، زيت، عدس، تمر">Rice, oil, lentils, dates</div>
@@ -561,7 +562,7 @@ body.lang-ar .ed-t{line-height:1.5}
         </div>
       </div>
       <div class="ed-card">
-        <div class="photo-ph"><span class="cap" data-en="photo: packing line" data-ar="صورة: خط التعبئة">photo: packing line</span></div>
+        <div class="photo-ph"><img src="foodbox-step2.jpg" alt="Ramadan labels being added to packed food boxes" loading="lazy"></div>
         <div class="ed-card-body">
           <div class="ed-step" data-en="STEP 02" data-ar="الخطوة ٢">STEP 02</div>
           <div class="ed-t" data-en="Packed the day before distribution" data-ar="تُعبأ قبل يوم من التوزيع">Packed the day before distribution</div>
@@ -569,7 +570,7 @@ body.lang-ar .ed-t{line-height:1.5}
         </div>
       </div>
       <div class="ed-card">
-        <div class="photo-ph"><span class="cap" data-en="photo: handover + signature" data-ar="صورة: التسليم + التوقيع">photo: handover + signature</span></div>
+        <div class="photo-ph"><img src="foodbox-step3.jpg" alt="A food box being handed over" loading="lazy"></div>
         <div class="ed-card-body">
           <div class="ed-step" data-en="STEP 03" data-ar="الخطوة ٣">STEP 03</div>
           <div class="ed-t" data-en="Handed over, signed for" data-ar="يتم التسليم، مُهدى إلى عائلة">Handed over, signed for</div>
@@ -579,6 +580,33 @@ body.lang-ar .ed-t{line-height:1.5}
     </div>
   </div>
 </section>
+
+<!-- ════ THANK-YOU NOTES (revolving) ════ -->
+<style>
+.ty-notes{position:relative;z-index:2;background:#146c43;color:#fff;padding:56px 26px;text-align:center}
+.ty-notes .k{font-size:11px;letter-spacing:.14em;color:#d8f5a2;font-weight:700}
+.ty-notes blockquote{max-width:640px;margin:28px auto;min-height:230px;display:flex;align-items:center;justify-content:center;font-family:"League Spartan",Cairo,sans-serif;font-size:clamp(24px,6vw,32px);font-weight:500;line-height:1.45}
+.ty-notes .by{font-size:13px;margin-bottom:18px}
+.ty-notes button{min-height:44px;padding:0 24px;border-radius:30px;border:0;background:var(--lime);color:#0b2f20;font:700 14px "League Spartan",Cairo,sans-serif;cursor:pointer}
+</style>
+<section class="ty-notes">
+  <div class="k" data-en="A NOTE TO OUR SPONSORS" data-ar="رسالة إلى كفلائنا">A NOTE TO OUR SPONSORS</div>
+  <blockquote id="ty-q" dir="ltr">“Words are not enough to say thank you whenever I receive my box…”</blockquote>
+  <div class="by" data-en="A friend in Qatar" data-ar="صديق في قطر">A friend in Qatar</div>
+  <button type="button" id="ty-next" data-en="Next message" data-ar="الرسالة التالية">Next message</button>
+</section>
+<script>
+(function(){
+  var list=[['ltr','“Words are not enough to say thank you whenever I receive my box…”'],
+    ['rtl','«لاتعلمون حجم المعاناة التي قمت بازالتها عننا، شكرا من اعماق قلبي»'],
+    ['ltr','“Thank you so much for the food box… It means a lot to me.”']];
+  var i=0,t,q=document.getElementById('ty-q');
+  function next(){i=(i+1)%list.length;q.dir=list[i][0];q.textContent=list[i][1];}
+  function start(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(next,6000);}
+  document.getElementById('ty-next').addEventListener('click',function(){next();start();});
+  start();
+})();
+</script>
 
 <!-- ════ PROOF, NOT PROMISE (dark split, full-bleed) ════ -->
 <section class="proof-split">
