@@ -254,6 +254,10 @@ var QATAR_DISTRICTS = [{"name": "Al Jasrah", "muni": "Doha"}, {"name": "Al Bidda
       body: "{}"
     }).then(function(r){ return r.json(); }).then(function(rows){
       if(Array.isArray(rows) && rows.length){
+        // Show each area once: skip "X (Zone N)" when a plain "X" is also listed.
+        var plain = {};
+        rows.forEach(function(d){ if(d.legacy) plain[d.name] = true; });
+        rows = rows.filter(function(d){ return d.legacy || !plain[d.name.replace(/\s*\(Zone \d+\)$/i, "")]; });
         QATAR_DISTRICTS = rows.map(function(d){
           return {name: d.name, name_ar: d.name_ar, muni: d.legacy ? "General area" : (d.key_no ? "Zone " + d.key_no : "")};
         });
