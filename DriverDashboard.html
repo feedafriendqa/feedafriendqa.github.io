@@ -1541,7 +1541,7 @@ function renderHeroTotals(rows){
     // Count per-child, not per-family — a family with twins in diapers
     // should add 2 to the total, not 1.
     var diaperCount=members.filter(function(m){var v=(m.diaper_size||"").trim();return v&&v!=="Not needed";}).length;
-    if(diaperCount===0&&app.diaper_size&&app.diaper_size!=="Not needed")diaperCount=1;
+    
     totalDiapers+=diaperCount;
     var milkCount=members.filter(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());}).length;
     if(milkCount===0&&app.formula&&app.formula!=="Not needed")milkCount=1;
@@ -1860,11 +1860,11 @@ function renderFamCard(row,num){
   // pull every non-empty diaper size across the members, and treat formula
   // as needed if ANY member's needs_formula reads truthy. Values in the
   // data are inconsistently free-text ("true"/"false"/"yes"/"no"), so this
-  // checks loosely rather than for one exact string. Falls back to the two
-  // application-level fields for the rare older record that only has those.
+  // checks loosely rather than for one exact string. Formula falls back
+  // to the application-level field; diaper sizes come from members only.
   var members=app.food_box_members||[];
   var diaperSizes=members.map(function(m){return (m.diaper_size||"").trim();}).filter(function(v){return v&&v!=="Not needed";});
-  if(app.diaper_size&&app.diaper_size!=="Not needed"&&diaperSizes.indexOf(app.diaper_size)===-1)diaperSizes.push(app.diaper_size);
+  
   diaperSizes=diaperSizes.filter(function(v,i,arr){return arr.indexOf(v)===i;}); // de-dupe (twins, same size)
   var needsFormula=members.some(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());})
     ||(app.formula&&app.formula!=="Not needed");
