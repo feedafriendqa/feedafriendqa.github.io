@@ -197,6 +197,7 @@ body.lang-ar .fam-delivery-btn{font-family:"Cairo","Manrope",sans-serif}
       <span data-en="Matched to your preferences" data-ar="مطابقة لتفضيلاتك">Matched to your preferences</span>
       <span class="match-count" id="match-count">10 friends</span>
     </div>
+    <div id="smallest-note" style="display:none;margin:10px 0 0;padding:12px 14px;background:#FFF7E6;border:1px solid #F5D9A0;border-radius:10px;font-size:13px;line-height:1.5;color:#7A4B00"></div>
     <div id="match-notice" style="display:none;margin:10px 0 0;padding:12px 14px;background:#FFF7E6;border:1px solid #F5D9A0;border-radius:10px;font-size:13px;line-height:1.5;color:#7A4B00"></div>
   </div>
 
@@ -489,39 +490,75 @@ function effLangCode(f){
 function pickVisibleFamilies(pool){
   if(!pool.length) return [];
   var hasAreaPref = prefs.delivery === "self" && prefs.areas && prefs.areas.length;
-  // Ideal household size for this pledge, clamped to the realistic range
-  // boxesNeeded actually takes (1-4, since it's ceil(household_size/4)).
-  var idealSize = Math.min(4, Math.max(1, Math.round(targetBoxes / 3)));
-
   var wantLang = wantedFamilyLang();
   var ranked = pool.map(function(f){
     return {
       f: f,
       areaRank: hasAreaPref ? (prefAreaRank(f.area) < 99 ? 0 : 1) : 0,
       langRank: (wantLang && effLangCode(f) !== wantLang) ? 1 : 0,
-      sizeDiff: Math.abs(f.boxesNeeded - idealSize),
       jitter: Math.random()
     };
   });
   ranked.sort(function(a, b){
     if(a.langRank !== b.langRank) return a.langRank - b.langRank;
     if(a.areaRank !== b.areaRank) return a.areaRank - b.areaRank;
-    if(a.sizeDiff !== b.sizeDiff) return a.sizeDiff - b.sizeDiff;
     return a.jitter - b.jitter;
   });
 
+  // Show a MIX of box sizes, so the sponsor can add up to their exact number
+  // (e.g. 3 + 2 for 5). Sizes bigger than the pledge are left out, unless
+  // nothing that small is waiting.
+  var smallest = Math.min.apply(null, pool.map(function(f){ return f.boxesNeeded; }));
+  var maxSize = Math.max(targetBoxes, smallest);
   var capBoxes = targetBoxes + 5;
   var picked = [];
   var sum = 0;
-  for(var i = 0; i < ranked.length; i++){
-    picked.push(ranked[i].f);
-    sum += ranked[i].f.boxesNeeded;
-    if(sum >= capBoxes) break;
+  // Language / area matches go first; others only fill what is left.
+  [[0,0],[0,1],[1,0],[1,1]].forEach(function(tier){
+    var bySize = {};
+    ranked.forEach(function(r){
+      if(r.langRank !== tier[0] || r.areaRank !== tier[1] || r.f.boxesNeeded > maxSize) return;
+      (bySize[r.f.boxesNeeded] = bySize[r.f.boxesNeeded] || []).push(r.f);
+    });
+    var sizes = Object.keys(bySize).map(Number).sort(function(a, b){ return a - b; });
+    var more = true;
+    while(more && sum < capBoxes){
+      more = false;
+      for(var i = 0; i < sizes.length && sum < capBoxes; i++){
+        var f = bySize[sizes[i]].shift();
+        if(f){ picked.push(f); sum += f.boxesNeeded; more = true; }
+      }
+    }
+  });
+
+  // If the list still can't make the exact number but the full pool can,
+  // add the friends that do.
+  var shown = pickBestCombo(picked, targetBoxes);
+  var total = function(list){ return list.reduce(function(n, f){ return n + f.boxesNeeded; }, 0); };
+  if(total(shown.friends) !== targetBoxes){
+    var exact = pickBestCombo(ranked.map(function(r){ return r.f; }), targetBoxes);
+    if(total(exact.friends) === targetBoxes){
+      exact.friends.forEach(function(f){ if(picked.indexOf(f) < 0) picked.push(f); });
+    }
   }
   return picked;
 }
 
+// Every friend is sponsored in full, so when even the smallest one needs more
+// boxes than the sponsor chose, say so up front.
+function updateSmallestNote(){
+  var el = document.getElementById("smallest-note");
+  var min = FRIENDS.length ? Math.min.apply(null, FRIENDS.map(function(f){ return f.boxesNeeded; })) : 0;
+  if(poolState !== "ready" || min <= targetBoxes){ el.style.display = "none"; return; }
+  var isAr = document.body.classList.contains("lang-ar");
+  el.textContent = isAr
+    ? "أصغر احتياج متاح حالياً هو " + (min === 2 ? "صندوقان" : min + " صناديق") + " (" + (min * 100) + " ريال)."
+    : "Our smallest match right now is " + min + " boxes (QAR " + (min * 100) + ").";
+  el.style.display = "block";
+}
+
 function renderFamilies(){
+  updateSmallestNote();
   var grid = document.getElementById("fam-grid");
   var isAr = document.body.classList.contains("lang-ar");
 
@@ -539,9 +576,21 @@ function renderFamilies(){
   }
   if(FRIENDS.length === 0){
     document.getElementById("match-count").textContent = isAr ? "٠ صديق" : "0 friends";
-    grid.innerHTML = '<div class="pool-state-msg">'
+    grid.innerHTML = '<div class="pool-state-msg" id="empty-pool-msg">'
       + (isAr ? "🎉 كل الأصدقاء مكفولون حالياً! يرجى التحقق مرة أخرى قريباً." : "🎉 Every friend is sponsored right now — please check back soon!")
       + '</div>';
+    // If some boxes are only on a short hold by other sponsors, say so —
+    // they come back automatically if that sponsor doesn't finish.
+    if(window.sbClient){
+      window.sbClient.rpc("foodbox_held_summary").then(function(res){
+        var h = res && res.data;
+        var el = document.getElementById("empty-pool-msg");
+        if(!el || !h || !h.families) return;
+        el.innerHTML = isAr
+          ? "⏳ هناك صناديق متاحة لكنها محجوزة مؤقتاً من قِبل كفلاء آخرين. إذا لم يُكمل أحدهم، ستعود متاحة — يرجى التحقق مرة أخرى بعد بضع دقائق."
+          : "⏳ There are boxes available, but other sponsors are holding them for a few minutes. If they don't finish, they'll be released — please check back in a few minutes.";
+      }).catch(function(){});
+    }
     return;
   }
 
@@ -647,7 +696,7 @@ function renderFamilies(){
 // a soft "Preferred" sort/badge only, never a hard filter — an imperfect
 // match here just means slightly less-ideal sort order, not broken data.
 function normalizeArea(s){
-  return (s || "").toString().trim().toLowerCase().replace(/^al[\s-]+/, "").replace(/\s+/g, " ");
+  return (s || "").toString().trim().toLowerCase().replace(/\s*\(zone \d+\)$/, "").replace(/^al[\s-]+/, "").replace(/\s+/g, " ");
 }
 function areaInPrefs(area, prefAreas){
   if(!prefAreas || !prefAreas.length) return false;
@@ -695,6 +744,7 @@ function setFamilyDelivery(id, method){
 }
 
 function updateCounter(){
+  updateSmallestNote();
   var picked = totalPicked();
   document.getElementById("boxes-picked").textContent = picked;
   document.getElementById("boxes-target").textContent = targetBoxes;

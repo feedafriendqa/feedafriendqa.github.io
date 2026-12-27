@@ -248,6 +248,8 @@ body.lang-ar .pass-perks li::before{left:auto;right:0}
 
   <div id="payment-content" style="display:none">
 
+  <div style="text-align:end;margin-bottom:10px;"><a href="#" onclick="doSignOut();return false;" style="font-size:13px;text-decoration:underline;color:inherit" data-en="Sign out" data-ar="تسجيل الخروج">Sign out</a></div>
+
   <div class="hold-timer" id="hold-timer" style="display:none">
     <span>⏳</span>
     <span data-en="Your families are held for" data-ar="عائلاتك محجوزة لمدة">Your families are held for</span>
@@ -554,6 +556,14 @@ async function submitSponsorship(){
   var currentUserId = liveSession.user.id;
   var currentAccessToken = liveSession.access_token;
 
+  // No sponsorship row means no family was held — never show a success
+  // screen for something that was not saved.
+  if(!window.sbClient || !sponsorshipId){
+    console.warn("submitSponsorship: no sponsorship hold found — not saved");
+    showTimeoutBanner();
+    return;
+  }
+
   try{
     if(window.sbClient && sponsorshipId){
       var { data, error } = await window.sbClient
@@ -583,6 +593,11 @@ async function submitSponsorship(){
         // conclusion.
         if(error.code === "PGRST116"){
           console.warn("Sponsorship row is gone — hold expired:", error.message);
+          showTimeoutBanner();
+          return;
+        }
+        // The server refuses payment if the chosen families are no longer held.
+        if(String(error.message).indexOf("FAMILIES_NOT_CONFIRMED") !== -1){
           showTimeoutBanner();
           return;
         }
@@ -685,7 +700,9 @@ async function submitSponsorship(){
       }
     }
   } catch(e){
-    console.warn("Could not finalize sponsorship in Supabase", e);
+    console.error("Could not finalize sponsorship in Supabase", e);
+    showTimeoutBanner();
+    return;
   }
 
   document.getElementById("success-ref").textContent = (isArSubmit ? "المرجع: " : "Ref: ") + refNo;
@@ -724,6 +741,7 @@ async function submitSponsorship(){
       .from("sponsorships")
       .select("box_count, matched_family_ids, matched_household_total")
       .eq("sponsor_id", currentUserId)
+      .neq("payment_status", "cancelled")
       .then(function(res){
         if(res.error || !res.data) return;
         var totalBoxes = res.data.reduce(function(sum, r){ return sum + (r.box_count || 0); }, 0);
@@ -806,7 +824,7 @@ function renderPledgeHow(){
 // that is closed or past its cut-off.
 async function loadPledgeRound(){
   try{
-    var cur = await window.sbClient.from("current_distribution_public").select("id,name").maybeSingle();
+    var cur = await window.sbClient.from("sponsor_distribution_public").select("id,name").maybeSingle();
     if(!cur || !cur.data) return;
     var r = await window.sbClient.from("distribution_rounds").select("id,name,status,edit_cutoff_date").eq("id", cur.data.id).maybeSingle();
     if(!r || !r.data) return;
@@ -854,11 +872,16 @@ async function submitPledge(){
 
   try{
     // 1. The current round must be open and before its cut-off.
-    var cur = await window.sbClient.from("current_distribution_public").select("id,name").maybeSingle();
-    var rr = cur && cur.data ? await window.sbClient.from("distribution_rounds").select("id,name,status,edit_cutoff_date").eq("id", cur.data.id).maybeSingle() : null;
+    var cur = await window.sbClient.from("sponsor_distribution_public").select("id,name").maybeSingle();
+    var rr = cur && cur.data ? await window.sbClient.from("distribution_rounds").select("id,name,status,edit_cutoff_date,distribution_date").eq("id", cur.data.id).maybeSingle() : null;
     var round = rr && rr.data ? rr.data : null;
     var todayQ = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10); // Doha date
-    if(!round || round.status !== "open" || (round.edit_cutoff_date && todayQ > round.edit_cutoff_date)){
+    // Open before the cut-off, or a late pledge after matching but before the distribution day.
+    var roundOk = !!round && (
+      (round.status === "open" && !(round.edit_cutoff_date && todayQ > round.edit_cutoff_date)) ||
+      (round.status === "matching_done" && round.distribution_date && todayQ <= round.distribution_date)
+    );
+    if(!roundOk){
       return fail(t("Sponsorships aren't open right now — please check back soon.", "باب الكفالة غير مفتوح حالياً — يرجى المحاولة لاحقاً."));
     }
 
@@ -969,6 +992,11 @@ async function submitPledge(){
 }
 
 // ── Language toggle: EN/AR with RTL support, persisted across the funnel ──
+async function doSignOut(){
+  await window.sbClient.auth.signOut();
+  window.location.reload();
+}
+
 function setLang(lang){
   document.body.classList.toggle("lang-ar", lang === "ar");
   document.documentElement.setAttribute("dir", lang === "ar" ? "rtl" : "ltr");
@@ -1037,7 +1065,7 @@ function setAuthTab(tab){
 async function loadExistingBoxesNotice(uid){
   try{
     if(!window.sbClient || !uid) return;
-    var cur = await window.sbClient.from("current_distribution_public").select("id,name").maybeSingle();
+    var cur = await window.sbClient.from("sponsor_distribution_public").select("id,name").maybeSingle();
     if(!cur || !cur.data) return;
     var leadId = sessionStorage.getItem("faf_sponsorship_id");
     var res = await window.sbClient.from("sponsorships").select("id,box_count,payment_status")

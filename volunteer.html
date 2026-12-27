@@ -22,6 +22,9 @@ input,select,textarea,button{font-family:inherit}
 </style>
 <script src="faf-image.js"></script>
 <script src="volunteer-i18n.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Mr+De+Haviland&family=Poppins:ital,wght@0,400;0,700;0,800;1,400&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="cert-render.js"></script>
 </head>
 <body>
 <div id="splash"><div class="spinner"></div><p style="color:#BBF7D0;font-size:12px;letter-spacing:2px">LOADING...</p></div>
@@ -510,6 +513,7 @@ function ProfileEdit({profile, onSave, onBack}){
 
 // -- ADMIN ---------------------------------------------------------------------
 // ───────── Certificates + Events (RSVP) admin tabs ─────────
+const EDGE_CERT_EMAILS = "https://xbxagukdvgyaoqvbqoic.supabase.co/functions/v1/send-certificate-emails";
 const EDGE_EVENT_INVITES = "https://xbxagukdvgyaoqvbqoic.supabase.co/functions/v1/event-send-invites";
 const RSVP_BASE = "https://connect.feedafriend.org/rsvp.html";
 const todayISO = () => new Date().toISOString().slice(0,10);
@@ -524,7 +528,30 @@ function CertsTab({hourLogs,st}){
   const [ms,setMs]=useState("all");
   const [q,setQ]=useState("");
   const [loading,setLoading]=useState(true);
+  const [part,setPart]=useState([]);
+  const [busy,setBusy]=useState("");
+  const [mailing,setMailing]=useState(false);
+  const callCertMail=async(body)=>{
+    const {data:{session:ses}}=await sb.auth.getSession();
+    const r=await fetch(EDGE_CERT_EMAILS,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+ses.access_token},body:JSON.stringify({title:"World Food Day 2026",...body})});
+    return r.json();
+  };
+  const sendCertEmails=async()=>{
+    setMailing(true);
+    try{
+      const c=await callCertMail({dry_run:true});
+      if(c.error){st(c.error);setMailing(false);return;}
+      if(!c.unsent){st("Everyone has already been emailed");setMailing(false);return;}
+      if(!window.confirm("Email "+c.unsent+" volunteers that their World Food Day certificate is ready?"+(c.missing_email?" ("+c.missing_email+" have no email and will be skipped.)":"")+"\n\nThis sends real emails from salaam@feedafriend.org and cannot be undone.")){setMailing(false);return;}
+      const r=await callCertMail({});
+      st(r.error?r.error:"✓ Sent "+r.sent+" of "+r.attempted+(r.failed?" · "+r.failed+" failed (press again to retry)":""));
+      load();
+    }catch(e){ console.error(e); st("Could not send the emails"); }
+    setMailing(false);
+  };
   const load=async()=>{
+    const pr=await sb.from("participation_certificates").select("*,profiles(id,first_name,surname,email)").order("event_date",{ascending:false});
+    setPart(pr.data||[]);
     const {data,error}=await sb.from("volunteer_certificates").select("*,profiles(id,first_name,surname,email,phone,is_student,student_school)").order("milestone",{ascending:false});
     if(error){st("Could not load certificates");}
     setRows(data||[]); setLoading(false);
@@ -537,7 +564,18 @@ function CertsTab({hourLogs,st}){
     if(error){st("Could not update");return;}
     st(status==="issued"?"✓ Marked as issued":"Marked as due again"); load();
   };
+  const dl=async(key,c)=>{
+    setBusy(key);
+    try{ await window.fafCertificate.download(c); }catch(e){ console.error(e); st("Could not make the certificate"); }
+    setBusy("");
+  };
+  const nameOf=p=>`${(p&&p.first_name)||""} ${(p&&p.surname)||""}`.replace(/\s+/g," ").trim();
+  const partShown=part.filter(r=>{
+    const s=q.toLowerCase(), p=r.profiles||{};
+    return !s||(r.display_name||"").toLowerCase().includes(s)||(p.email||"").toLowerCase().includes(s)||(r.title||"").toLowerCase().includes(s);
+  });
   const shown=rows.filter(r=>{
+    if(filter==="part") return false;
     if(filter!=="all"&&r.status!==filter) return false;
     if(ms!=="all"&&String(r.milestone)!==ms) return false;
     const s=q.toLowerCase(), p=r.profiles||{};
@@ -557,11 +595,15 @@ function CertsTab({hourLogs,st}){
           <div style={{fontFamily:HF,fontWeight:900,fontSize:26,color:c}}>{n}</div><div style={{fontSize:11,color:MT,fontWeight:600}}>{l}</div></div>)}
     </div>
     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
-      {[["due","Due"],["issued","Issued"],["all","All"]].map(([k,l])=><button key={k} onClick={()=>setFilter(k)} style={chip(filter===k)}>{l}</button>)}
+      {[["due","Due"],["issued","Issued"],["all","All"],["part","Participation ("+part.length+")"]].map(([k,l])=><button key={k} onClick={()=>setFilter(k)} style={chip(filter===k)}>{l}</button>)}
       <span style={{width:8}}/>
       {[["all","Any"],["20","20h"],["50","50h"],["100","100h"]].map(([k,l])=><button key={k} onClick={()=>setMs(k)} style={chip(ms===k)}>{l}</button>)}
       <button onClick={exportCsv} style={{...chip(false),marginLeft:"auto"}}>⬇ CSV</button>
     </div>
+    {filter==="part"&&<div style={{background:"#fff",border:"1px solid "+BR,borderRadius:12,padding:"10px 12px",marginBottom:10,display:"flex",alignItems:"center",gap:10}}>
+      <div style={{flex:1,fontSize:12,color:MT}}>World Food Day 2026: {part.filter(r=>r.title==="World Food Day 2026"&&r.emailed_at).length} of {part.filter(r=>r.title==="World Food Day 2026").length} emailed</div>
+      <button disabled={mailing} onClick={sendCertEmails} style={{background:GN,color:"#fff",border:"none",borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,cursor:"pointer",opacity:mailing?.6:1}}>{mailing?"Sending…":"✉ Send certificate emails"}</button>
+    </div>}
     <input type="text" placeholder="🔍 Search by name or email..." value={q} onChange={e=>setQ(e.target.value)} style={{...inp,marginBottom:12}}/>
     {loading&&<p style={{color:MT,fontSize:14,textAlign:"center",padding:24}}>Loading…</p>}
     {shown.map(r=>{const p=r.profiles||{};
@@ -576,11 +618,25 @@ function CertsTab({hourLogs,st}){
             {r.issued_at&&<span style={pill(PL,MT)}>{r.issued_at}</span>}
           </div>
         </div>
+        <button disabled={busy===r.id} onClick={()=>dl(r.id,{name:nameOf(p),text:"in recognition of "+r.milestone+" hours of volunteering with Feed a Friend, and the generosity and commitment this represents.",when:r.issued_at||(r.updated_at||"").slice(0,10)||todayISO(),file:r.milestone+" volunteer hours",subtitle:"OF ACHIEVEMENT"})} style={{background:"#fff",color:DK,border:"1.5px solid "+DK,borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,cursor:"pointer",opacity:busy===r.id?.6:1}}>{busy===r.id?"…":"⬇ PDF"}</button>
         {r.status==="due"
           ? <button onClick={()=>setStatus(r,"issued")} style={{background:GN,color:"#fff",border:"none",borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>Mark issued</button>
           : <button onClick={()=>{if(window.confirm("Mark this certificate as not yet issued?"))setStatus(r,"due");}} style={{background:PL,color:MT,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>Undo</button>}
       </div>;})}
-    {!loading&&shown.length===0&&<p style={{color:MT,fontSize:14,textAlign:"center",padding:24}}>Nothing here 🎉</p>}
+    {filter==="part"&&partShown.map(r=>{const p=r.profiles||{};
+      return <div key={r.id} style={{background:"#fff",borderRadius:14,padding:"12px 14px",border:"1px solid "+BR,marginBottom:8,display:"flex",alignItems:"center",gap:12}}>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontWeight:700,fontSize:14,fontFamily:BF}}>{r.display_name}</div>
+          <div style={{fontSize:12,color:MT,overflow:"hidden",textOverflow:"ellipsis"}}>{p.email}</div>
+          <div style={{display:"flex",gap:6,marginTop:4,flexWrap:"wrap"}}>
+            <span style={pill("#DCFCE7","#166534")}>🌱 {r.title}</span>
+            {r.event_date&&<span style={pill(PL,MT)}>{r.event_date}</span>}
+          </div>
+        </div>
+        <button disabled={busy===r.id} onClick={()=>dl(r.id,{name:r.display_name,text:r.activity_text,when:r.event_date||r.issued_at,file:r.title})} style={{background:GN,color:"#fff",border:"none",borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,cursor:"pointer",opacity:busy===r.id?.6:1}}>{busy===r.id?"…":"⬇ PDF"}</button>
+      </div>;})}
+    {!loading&&filter==="part"&&partShown.length===0&&<p style={{color:MT,fontSize:14,textAlign:"center",padding:24}}>No participation certificates</p>}
+    {!loading&&filter!=="part"&&shown.length===0&&<p style={{color:MT,fontSize:14,textAlign:"center",padding:24}}>Nothing here 🎉</p>}
   </div>;
 }
 
@@ -737,11 +793,13 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
   const [admins,setAdmins]=useState([]);
   const [opps,setOpps]=useState([]);
   const [oppSignups,setOppSignups]=useState({});
+  const [openOpps,setOpenOpps]=useState({});
   const [hoursPending,setHoursPending]=useState([]);
   const [hourLogs,setHourLogs]=useState([]);
   const [toast,setToast]=useState(null);
   const [viewProf,setViewProf]=useState(null);
   const [editOpp,setEditOpp]=useState(null);
+  const [closeOpp,setCloseOpp]=useState(null);
   const [editingProfile,setEditingProfile]=useState(false);
   const [volSearch,setVolSearch]=useState("");
   const [volHistory,setVolHistory]=useState([]);
@@ -778,7 +836,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
   // project categories, plus any individual event they've been added to as an
   // event-specific admin (used for the "General" category, which isn't owned by
   // one project team).
-  const canManageOpp=o=>isSuperAdmin||(profile.admin_projects||[]).includes(o.project)||(o.event_admins||[]).includes(profile.id)||o.created_by===profile.id;
+  const canManageOpp=o=>isSuperAdmin||(!o.admins_only&&(profile.admin_projects||[]).includes(o.project))||(o.event_admins||[]).includes(profile.id)||o.created_by===profile.id;
 
   const calcHours=(s,e)=>{
     if(!s||!e) return "";
@@ -799,7 +857,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
       sb.from("profiles").select("*").eq("approved",true).eq("role","volunteer"),
       sb.from("profiles").select("*").in("role",["admin","superadmin"]),
       oppQuery,
-      sb.from("signups").select("*,profiles(id,first_name,surname,email,phone,photo_url,is_student,student_level,student_school,is_working,profession,projects,approved,dob,role,admin_projects)"),
+      sb.from("signups").select("*,profiles(id,first_name,surname,email,phone,photo_url,is_student,student_level,student_school,is_working,profession,projects,approved,dob,role,admin_projects,nationality,fun_fact,languages,preferred_language)"),
       sb.from("hour_logs").select("*,profiles(first_name,surname,email)").eq("status","pending").order("created_at",{ascending:false}),
       sb.from("hour_logs").select("*").eq("status","approved").order("date",{ascending:false}),
     ]);
@@ -850,8 +908,14 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
     if(error){st("Error: "+error.message);return;}
     st("Declined."); load();
   };
-  const closeApplications=async o=>{
-    if(!window.confirm("Close applications for \""+o.title+"\"? No new volunteers will be able to sign up, and anyone still pending or on the waitlist will be emailed to let them know slots are full."))return;
+  const closeApplications=async(o,declinePending)=>{
+    setCloseOpp(null);
+    if(!declinePending){
+      const {error}=await sb.from("opportunities").update({signups_closed:true}).eq("id",o.id);
+      if(error){st("Error: "+error.message);return;}
+      st("Applications closed. Applicants kept."); load();
+      return;
+    }
     const sups=(oppSignups[o.id]||[]).filter(s=>s.status==="pending"||s.status==="waitlist");
     if(sups.length>0){
       const volunteers=sups.map(s=>({first_name:s.profiles?.first_name,email:s.profiles?.email})).filter(v=>v.email);
@@ -879,6 +943,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
     if(error){st("Error: "+error.message);return;}
     st("✓ Checked in!"); load();
   };
+  const actualH=s=>s.checked_in&&s.checked_out?Math.round((new Date(s.checked_out)-new Date(s.checked_in))/36000)/100:"";
   const checkOut=async(id,oppId,volId,volName,title,proj,checkinTime)=>{
     const now=new Date();
     const checkoutISO=now.toISOString();
@@ -902,7 +967,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
   };
   const addOpp=async()=>{
     if(!no.title||!no.date||!no.location){st("Fill title, "+(no.type==="ongoing"?"start date":"date")+" and location.");return;}
-    const {data:inserted,error}=await sb.from("opportunities").insert({...no,end_date:no.end_date||null,spots:Number(no.spots)||10,hours:Number(no.hours)||2,commitment_hours:no.type==="ongoing"&&no.commitment_hours?Number(no.commitment_hours):null,commitment_frequency:no.type==="ongoing"?(no.commitment_frequency||"week"):null,event_admins:no.event_admins||[],created_by:profile.id}).select().single();
+    const {data:inserted,error}=await sb.from("opportunities").insert({...no,end_date:no.end_date||null,spots:Number(no.spots)||10,hours:Number(no.hours)||2,commitment_hours:no.type==="ongoing"&&no.commitment_hours?Number(no.commitment_hours):null,commitment_frequency:no.type==="ongoing"?(no.commitment_frequency||"week"):null,event_admins:no.event_admins||[],admins_only:true,created_by:profile.id}).select().single();
     if(error){st("Error: "+error.message);return;}
     setNo({title:"",project:isSuperAdmin?"food-boxes":(profile.admin_projects?.[0]||"food-boxes"),type:"event",date:"",end_date:"",start_time:"",end_time:"",spots:"",hours:"",commitment_hours:"",commitment_frequency:"week",location:"",description:"",students_only:false,student_friendly:false,kid_friendly:false,questions:[],event_admins:[]});
     // Notify approved volunteers whose project interests match this new opportunity,
@@ -924,7 +989,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
   };
   const saveEditOpp=async()=>{
     if(!editOpp.title||!editOpp.date||!editOpp.location){st("Fill title, "+(editOpp.type==="ongoing"?"start date":"date")+" and location.");return;}
-    const {error}=await sb.from("opportunities").update({title:editOpp.title,description:editOpp.description,type:editOpp.type||"event",date:editOpp.date,end_date:editOpp.end_date||null,location:editOpp.location,location_detail:editOpp.location_detail||null,spots:Number(editOpp.spots)||10,hours:Number(editOpp.hours)||2,commitment_hours:editOpp.commitment_hours?Number(editOpp.commitment_hours):null,commitment_frequency:editOpp.type==="ongoing"?(editOpp.commitment_frequency||"week"):null,start_time:editOpp.start_time,end_time:editOpp.end_time,students_only:editOpp.students_only,project:editOpp.project,questions:editOpp.questions||[],event_admins:editOpp.event_admins||[]}).eq("id",editOpp.id);
+    const {error}=await sb.from("opportunities").update({admins_only:!!editOpp.admins_only,title:editOpp.title,description:editOpp.description,type:editOpp.type||"event",date:editOpp.date,end_date:editOpp.end_date||null,location:editOpp.location,location_detail:editOpp.location_detail||null,spots:Number(editOpp.spots)||10,hours:Number(editOpp.hours)||2,commitment_hours:editOpp.commitment_hours?Number(editOpp.commitment_hours):null,commitment_frequency:editOpp.type==="ongoing"?(editOpp.commitment_frequency||"week"):null,start_time:editOpp.start_time,end_time:editOpp.end_time,students_only:editOpp.students_only,project:editOpp.project,questions:editOpp.questions||[],event_admins:editOpp.event_admins||[]}).eq("id",editOpp.id);
     if(error){st("Error: "+error.message);return;}
     st("✓ Updated!"); setEditOpp(null); load();
   };
@@ -1086,7 +1151,8 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
               })}
               {admins.length===0&&<p style={{fontSize:12,color:MT}}>No admins found.</p>}
             </div>
-            <p style={{fontSize:11,color:MT,marginTop:6,fontFamily:BF}}>Pick other admins who can manage this specific event (sign-ups, check-in, hours), on top of the project team.</p>
+            <p style={{fontSize:11,color:MT,marginTop:6,fontFamily:BF}}>{editOpp.admins_only?"Only the admins picked here can manage this event, plus its creator and super admins.":"Pick other admins who can manage this specific event (sign-ups, check-in, hours), on top of the project team."}</p>
+            <label style={{display:"flex",alignItems:"center",gap:8,marginTop:8,fontSize:13,color:DK,cursor:"pointer"}}><input type="checkbox" checked={!!editOpp.admins_only} onChange={e=>{const v=e.target.checked;setEditOpp(o=>({...o,admins_only:v}));}}/>Only selected admins (not the whole project team)</label>
           </Field>}
           <Field label="Vacancy Type">
             <div style={{display:"flex",gap:8}}>
@@ -1194,6 +1260,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
             <div>
               <div onClick={()=>setViewProf(u)} style={{fontWeight:700,fontSize:15,fontFamily:BF,cursor:"pointer",textDecoration:"underline",textDecorationStyle:"dotted",textUnderlineOffset:3}}>{u.first_name} {u.surname}</div>
               <div style={{fontSize:12,color:MT}}>{u.email} · DOB: {u.dob}</div>
+              <div style={{fontSize:12,color:MT,marginTop:2}}>🌍 {u.nationality||"Not provided"}</div>
             </div>
           </div>
           <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
@@ -1443,6 +1510,10 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
 
       {tab==="opps"&&<div>
         <h2 style={{fontFamily:HF,fontSize:16,fontWeight:900,textTransform:"uppercase",color:DK,marginBottom:12}}>Opportunities & Sign-ups</h2>
+        {opps.length>0&&<div style={{display:"flex",gap:8,marginBottom:12}}>
+          <button onClick={()=>setOpenOpps(Object.fromEntries(opps.map(x=>[x.id,true])))} style={{background:PL,color:DK,border:"1px solid "+BR,borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>Expand all</button>
+          <button onClick={()=>setOpenOpps({})} style={{background:PL,color:DK,border:"1px solid "+BR,borderRadius:8,padding:"6px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>Collapse all</button>
+        </div>}
         {adminSignupModal&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:999,display:"flex",alignItems:"flex-end"}}>
           <div style={{background:"#fff",borderRadius:"20px 20px 0 0",padding:"24px 20px",width:"100%",maxHeight:"80vh",overflowY:"auto"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
@@ -1468,20 +1539,32 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
             }} style={{background:DK,color:"#fff",border:"none",borderRadius:12,padding:"14px",fontSize:15,fontWeight:700,cursor:"pointer",width:"100%",marginTop:20,fontFamily:BF}}>Submit Application →</button>
           </div>
         </div>}
+        {closeOpp&&<div onClick={()=>setCloseOpp(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,padding:20,width:"100%",maxWidth:360,color:DK}}>
+            <div style={{fontWeight:700,fontSize:16,fontFamily:BF,marginBottom:6}}>Close applications for "{closeOpp.title}"?</div>
+            <p style={{fontSize:13,color:MT,marginBottom:14}}>No new volunteers will be able to sign up.</p>
+            <button onClick={()=>closeApplications(closeOpp,false)} style={{display:"block",width:"100%",background:"#DCFCE7",color:"#166534",border:"none",borderRadius:8,padding:"10px 12px",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:4}}>Close and keep applicants</button>
+            <p style={{fontSize:11,color:MT,marginBottom:12}}>Pending and waitlisted people stay. No emails are sent.</p>
+            <button onClick={()=>closeApplications(closeOpp,true)} style={{display:"block",width:"100%",background:"#FEE2E2",color:"#DC2626",border:"none",borderRadius:8,padding:"10px 12px",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:4}}>Close and decline pending</button>
+            <p style={{fontSize:11,color:MT,marginBottom:12}}>Pending and waitlisted people are removed and emailed that slots are full.</p>
+            <button onClick={()=>setCloseOpp(null)} style={{display:"block",width:"100%",background:"none",color:MT,border:"1px solid "+BR,borderRadius:8,padding:"8px 12px",fontSize:13,cursor:"pointer"}}>Cancel</button>
+          </div>
+        </div>}
         {opps.map(o=>{
           const p=gp(o.project);
           const sups=oppSignups[o.id]||[];
           const pendingSups=sups.filter(s=>s.status==="pending");
           const approvedSups=sups.filter(s=>s.status==="approved");
           const manage=canManageOpp(o);
+          const isOpen=!!openOpps[o.id];
           return <div key={o.id} style={{background:"#fff",borderRadius:14,padding:"14px 16px",border:"1px solid "+BR,marginBottom:12,borderLeft:"4px solid "+p.bg,opacity:manage?1:0.85}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
-              <div style={{flex:1}}>
+              <div style={{flex:1,cursor:"pointer"}} onClick={()=>setOpenOpps(m=>{return{...m,[o.id]:!m[o.id]};})}>
                 <Tag pid={o.project} sm/>
                 {o.students_only&&<span style={{background:"#EDE9FE",color:"#5B21B6",borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,marginLeft:6}}>🎓 Students Only</span>}
                 {o.type==="ongoing"&&<span style={{background:"#7C3AED",color:"#fff",borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,marginLeft:6}}>🤝 Join the FAF Team</span>}
                 {!manage&&<span style={{background:"#F1F5F9",color:MT,borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,marginLeft:6}}>👁 View only</span>}
-                <div style={{fontWeight:700,fontSize:15,marginTop:6,color:DK,fontFamily:BF}}>{o.title}</div>
+                <div style={{fontWeight:700,fontSize:15,marginTop:6,color:DK,fontFamily:BF}}><span style={{display:"inline-block",width:16,color:MT}}>{isOpen?"▾":"▸"}</span>{o.title}</div>
                 <div style={{fontSize:12,color:MT,marginTop:2}}>{o.type==="ongoing"?"🤝 "+(o.end_date?"Runs "+o.date+" – "+o.end_date:"Ongoing since "+o.date):"📅 "+o.date+(o.start_time?" · ⏰ "+o.start_time+(o.end_time?" – "+o.end_time:""):"")} · 📍 {o.location}{o.type!=="ongoing"?" · "+o.hours+"h":commitLabel(o)}</div>
                 <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}>
                   {pendingSups.length>0&&<span style={{background:"#FEF3C7",color:"#D97706",borderRadius:20,padding:"2px 8px",fontSize:11,fontWeight:700}}>⏳ {pendingSups.length} pending</span>}
@@ -1506,7 +1589,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                   <button onClick={()=>adminSignUp(o)} style={{background:o.type==="ongoing"?"#7C3AED":p.bg,color:"#fff",border:"none",borderRadius:8,padding:"8px 16px",cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:BF}}>{o.type==="ongoing"?"Join the FAF Team →":"Sign Up →"}</button>
                 </div>;
               })()}
-              {manage&&<div style={{display:"flex",gap:6,marginLeft:10,flexShrink:0}}>
+              {manage&&isOpen&&<div style={{display:"flex",gap:6,marginLeft:10,flexShrink:0,flexWrap:"wrap"}}>
                 <button onClick={()=>setEditOpp({...o})} style={{background:PL,color:DK,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Edit</button>
                 <button onClick={()=>{
                   const rows=oppSignups[o.id]||[];
@@ -1518,7 +1601,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                     s.status||"",
                     s.checked_in?new Date(s.checked_in).toLocaleTimeString():"",
                     s.checked_out?new Date(s.checked_out).toLocaleTimeString():"",
-                    s.checked_in&&s.checked_out?o.hours:"",
+                    s.auto_closed?o.hours+" (auto-closed)":actualH(s),
                     s.did_not_attend?"Yes":"",
                   ].map(v=>`"${v}"`).join(","))];
                   const b=new Blob([lines.join("\n")],{type:"text/csv"});
@@ -1527,12 +1610,12 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                 }} style={{background:"#DBEAFE",color:"#1D4ED8",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>⬇ Export</button>
                 <button onClick={async()=>{if(!window.confirm("Archive this event? It will be hidden but kept in the database."))return;const{error}=await sb.from("opportunities").update({archived:true}).eq("id",o.id);if(error){st("Error: "+error.message);return;}st("Event archived.");load();}} style={{background:"#FEF3C7",color:"#D97706",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Archive</button>
                 {o.signups_closed?<button onClick={()=>reopenApplications(o)} style={{background:"#DCFCE7",color:"#166534",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Reopen Applications</button>
-                :<button onClick={()=>closeApplications(o)} style={{background:"#F1F5F9",color:MT,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Close Applications</button>}
+                :<button onClick={()=>setCloseOpp(o)} style={{background:"#F1F5F9",color:MT,border:"1px solid "+BR,borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Close Applications</button>}
                 <button onClick={()=>delOpp(o.id,o.title,o.project)} style={{background:"#FEE2E2",color:"#DC2626",border:"none",borderRadius:8,padding:"6px 10px",fontSize:12,cursor:"pointer",fontWeight:700}}>Cancel Event</button>
               </div>}
             </div>
-            {!manage&&sups.length>0&&<p style={{fontSize:11,color:MT,borderTop:"1px solid "+BR,paddingTop:8,marginTop:8}}>Sign-up management is handled by that event's admins.</p>}
-            {manage&&sups.length>0&&<div style={{borderTop:"1px solid "+BR,paddingTop:10,marginTop:8}}>
+            {isOpen&&!manage&&sups.length>0&&<p style={{fontSize:11,color:MT,borderTop:"1px solid "+BR,paddingTop:8,marginTop:8}}>Sign-up management is handled by that event's admins.</p>}
+            {isOpen&&manage&&sups.length>0&&<div style={{borderTop:"1px solid "+BR,paddingTop:10,marginTop:8}}>
               {sups.map(s=><div key={s.volunteer_id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderBottom:"1px solid #F0FDF4",flexWrap:"wrap"}}>
                 <button onClick={()=>setViewProf(s.profiles)} style={{background:"none",border:"none",cursor:"pointer",display:"flex",alignItems:"center",gap:8,flex:1,textAlign:"left",padding:0}}>
                   <Avtr u={s.profiles} sz={32}/>
@@ -1563,7 +1646,9 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                   })()}
                   {s.checked_in&&!s.checked_out&&!s.did_not_attend&&(()=>{const now=new Date();const eventDate=new Date(o.date+"T"+(o.start_time||"00:00")+":00");const minsUntil=(eventDate-now)/60000;const canCheckout=minsUntil<=30&&minsUntil>-((o.hours||2)*60+120);return canCheckout&&<button onClick={()=>checkOut(s.id,o.id,s.volunteer_id,(s.profiles?.first_name+" "+s.profiles?.surname).trim(),o.title,o.project,s.checked_in)} style={{background:"#7C3AED",color:"#fff",border:"none",borderRadius:6,padding:"5px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>🏁 Check Out</button>;})()}
                   {s.did_not_attend&&<span style={{fontSize:11,color:"#D97706",fontWeight:700,background:"#FEF3C7",padding:"3px 8px",borderRadius:20}}>❌ DNA</span>}
-                  {s.checked_out&&<span style={{fontSize:11,color:"#7C3AED",fontWeight:700,background:"#F3E8FF",padding:"3px 8px",borderRadius:20}}>✅ {o.hours}h</span>}
+                  {s.checked_out&&(s.auto_closed
+                    ?<span title="Nobody checked this person out, so the scheduled hours were used. Correct them if they left earlier." style={{fontSize:11,color:"#92400E",fontWeight:700,background:"#FEF3C7",padding:"3px 8px",borderRadius:20}}>⚠ Auto-closed · {o.hours}h</span>
+                    :<span style={{fontSize:11,color:"#7C3AED",fontWeight:700,background:"#F3E8FF",padding:"3px 8px",borderRadius:20}}>✅ {actualH(s)}h</span>)}
                 </div>
               </div>)}
             </div>}
@@ -1587,7 +1672,7 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
                 })}
                 {admins.length===0&&<p style={{fontSize:12,color:MT}}>No admins found.</p>}
               </div>
-              <p style={{fontSize:11,color:MT,marginTop:6,fontFamily:BF}}>Optional: pick other admins who can manage this specific event (sign-ups, check-in, hours), on top of the project team. You can add more later via Edit. You'll always be able to manage events you create.</p>
+              <p style={{fontSize:11,color:MT,marginTop:6,fontFamily:BF}}>Only the admins you pick here can manage this event (sign-ups, check-in, hours). Project admins are not added automatically. You and super admins always can. You can change this later via Edit.</p>
             </Field>}
             <Field label="Vacancy Type">
               <div style={{display:"flex",gap:8}}>
@@ -1666,9 +1751,47 @@ function Admin({profile:initProfile, onLogout, isSuperAdmin=true}){
 }
 
 // -- VOLUNTEER -----------------------------------------------------------------
+// ───────── Volunteer: My certificates ─────────
+function MyCerts({profile}){
+  const [items,setItems]=useState(null);
+  const [busy,setBusy]=useState("");
+  useEffect(()=>{ (async()=>{
+    try{
+      const [p,h]=await Promise.all([
+        sb.from("participation_certificates").select("id,title,activity_text,event_date,issued_at,display_name").eq("volunteer_id",profile.id).order("event_date",{ascending:false}),
+        sb.from("volunteer_certificates").select("id,milestone,issued_at,updated_at").eq("volunteer_id",profile.id).eq("status","issued").order("milestone",{ascending:false})
+      ]);
+      const name=`${profile.first_name||""} ${profile.surname||""}`.replace(/\s+/g," ").trim();
+      const list=[];
+      (p.data||[]).forEach(r=>list.push({key:"p"+r.id,icon:"🌱",title:r.title,when:r.event_date||r.issued_at,name:r.display_name,text:r.activity_text,file:r.title}));
+      (h.data||[]).forEach(r=>list.push({key:"h"+r.id,icon:"🏅",title:r.milestone+" volunteer hours",when:r.issued_at||(r.updated_at||"").slice(0,10),name,text:"in recognition of "+r.milestone+" hours of volunteering with Feed a Friend, and the generosity and commitment this represents.",file:r.milestone+" volunteer hours",subtitle:"OF ACHIEVEMENT"}));
+      setItems(list);
+    }catch(e){ console.error("Certificates failed:",e); setItems([]); }
+  })(); },[profile.id]);
+  if(items===null) return null;
+  const dl=async(it)=>{
+    setBusy(it.key);
+    try{ await window.fafCertificate.download(it); }catch(e){ console.error(e); alert("Couldn't download the certificate. Try again."); }
+    setBusy("");
+  };
+  return <div id="certificates" style={{marginBottom:16}}>
+    <h2 style={{fontFamily:HF,fontSize:17,fontWeight:900,textTransform:"uppercase",color:DK,marginBottom:10}}>My certificates</h2>
+    {items.length===0
+      ? <div style={{background:"#fff",borderRadius:14,padding:16,border:"1px solid "+BR,color:MT,fontSize:13,fontFamily:BF}}>Certificates you earn will appear here.</div>
+      : items.map(it=><div key={it.key} style={{background:"#fff",borderRadius:14,padding:"12px 14px",border:"1px solid "+BR,marginBottom:8,display:"flex",alignItems:"center",gap:12}}>
+          <div style={{width:42,height:42,borderRadius:"50%",background:PL,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>{it.icon}</div>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontWeight:800,fontSize:14,fontFamily:BF,color:DK}}>{it.title}</div>
+            <div style={{fontSize:12,color:MT}}>{it.when&&window.fafCertificate?window.fafCertificate.monthYear(it.when):""}</div>
+          </div>
+          <button disabled={busy===it.key} onClick={()=>dl(it)} style={{background:GN,color:"#fff",border:"none",borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,cursor:"pointer",opacity:busy===it.key?.6:1,whiteSpace:"nowrap"}}>{busy===it.key?"Preparing…":"Download PDF"}</button>
+        </div>)}
+  </div>;
+}
+
 function Volunteer({profile:initProfile, onLogout, onUpdateProfile}){
   const [profile,setProfile]=useState(initProfile);
-  const [view,setView]=useState("dashboard");
+  const [view,setView]=useState(()=>window.location.hash==="#certificates"?"history":"dashboard");
   const [logs,setLogs]=useState([]);
   const [opps,setOpps]=useState([]);
   const [su,setSu]=useState([]);
@@ -1924,6 +2047,7 @@ function Volunteer({profile:initProfile, onLogout, onUpdateProfile}){
       </div>}
 
       {view==="history"&&<div className="fade">
+        <MyCerts profile={profile}/>
         <div style={{background:"#fff",borderRadius:16,padding:16,border:"1px solid "+BR,marginBottom:16}}>
           <div style={{display:"flex",alignItems:"center",gap:14}}>
             <div style={{position:"relative",cursor:"pointer"}} onClick={()=>setEditingProfile(true)}>

@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Share & Care — Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#2d7a3a;--green-dark:#1e5528;--green-light:#eaf5ec;--green-mid:#4a9e58;--yellow:#f5b942;--yellow-light:#fef8ec;--red:#c0392b;--red-light:#fdeaea;--border:#e0eee2;--off-white:#f7f9f7;--muted:#5a7060;--text:#1a2e1d;--radius:12px;--radius-sm:8px;--teal:#00a896;--orange:#e88c1a;--sky:#0ea5c9;--purple:#7b5ea7}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Nunito,sans-serif;background:var(--off-white);color:var(--text);min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+.hidden{display:none!important}
+
+/* ---------- sign in ---------- */
+.login-page{min-height:100vh;background:linear-gradient(135deg,#173d1f 0%,#2d7a3a 45%,#c9795a 75%,#f2705e 100%);display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{background:#fff;border-radius:20px;overflow:hidden;width:100%;max-width:380px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:34px 26px 28px;text-align:center}
+.logo-slot{width:76px;margin:0 auto 12px;display:block}
+.logo-slot img{width:100%;display:block}
+.logo-fallback{width:84px;height:84px;border-radius:50%;background:var(--green);color:#fff;font-weight:900;font-size:24px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;letter-spacing:.5px}
+.login-card h1{color:var(--green-dark);font-size:22px;font-weight:900;margin:0 0 2px}
+.login-sub{color:#5a8a63;font-size:13px;font-weight:700;margin-bottom:22px}
+.login-card form{text-align:left}
+.lbl{display:block;font-size:11px;font-weight:800;color:#6d8a72;text-transform:uppercase;letter-spacing:.6px;margin:12px 0 5px}
+.inp,.sel,.ta{width:100%;font-family:inherit;font-size:14px;padding:12px 14px;border:1px solid #dbe6dc;border-radius:10px;background:var(--off-white);color:var(--text);outline:none}
+.inp:focus,.sel:focus,.ta:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(45,122,58,.12)}
+.ta{min-height:90px;resize:vertical}
+.login-btn-main{width:100%;margin-top:18px;background:var(--green-dark);color:#fff;border:none;border-radius:24px;padding:14px;font-size:15px;font-weight:800}
+.login-btn-main:disabled{opacity:.6}
+.login-link{display:block;text-align:center;margin-top:14px;font-size:13px;color:var(--muted);text-decoration:underline;background:none;border:none;width:100%}
+.login-foot{margin-top:18px;font-size:12px;color:var(--muted);text-align:center}
+.msg{margin-top:12px;font-size:13px;font-weight:700;border-radius:8px;padding:9px 12px;text-align:left}
+.msg.err{background:var(--red-light);color:var(--red)}
+.msg.ok{background:var(--green-light);color:var(--green-dark)}
+
+/* ---------- top bar ---------- */
+.topbar{background:var(--green);padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
+.topbar-logo{width:56px;height:56px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.15);font-weight:900;color:var(--green);font-size:15px}
+.topbar-logo img{width:40px;height:40px;object-fit:contain}
+.topbar h1{font-size:14px;font-weight:900;color:#fff;line-height:1.2}
+.topbar small{display:block;font-size:11px;font-weight:700;color:rgba(255,255,255,.8)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.who{font-size:12px;font-weight:700;color:rgba(255,255,255,.9);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill-btn{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);color:#fff;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700}
+.pill-btn:hover{background:rgba(255,255,255,.25)}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px 60px}
+.stats{display:flex;gap:10px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px}
+.stat-card{flex:0 0 138px;border:none;border-radius:var(--radius);padding:14px 16px;text-align:left;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.13);transition:transform .15s,box-shadow .15s}
+.stat-card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.stat-card .n{font-size:28px;font-weight:900;line-height:1}
+.stat-card .l{font-size:11px;font-weight:800;margin-top:6px;opacity:.95;text-transform:uppercase;letter-spacing:.4px}
+.sc-items{background:linear-gradient(135deg,#b45309,#f59e0b)}
+.sc-live{background:linear-gradient(135deg,#2d7a3a,#4a9e58)}
+.sc-given{background:linear-gradient(135deg,#173d1f,#2d7a3a)}
+.sc-req{background:linear-gradient(135deg,#e88c1a,#f5b942)}
+.sc-rec{background:linear-gradient(135deg,#00a896,#00c9b5)}
+.sc-rep{background:linear-gradient(135deg,#c0392b,#e0604f)}
+.sc-mem{background:linear-gradient(135deg,#0ea5c9,#38c9f0)}
+
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--border);margin-bottom:14px}
+.tab{background:none;border:none;padding:10px 14px;font-size:14px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tab.on{color:var(--green-dark);border-bottom-color:var(--green)}
+.tab .c{display:inline-block;min-width:18px;padding:1px 6px;margin-left:5px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:800}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.fbtn{background:#fff;border:1.5px solid var(--border);color:var(--muted);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700}
+.fbtn.on{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
+.search{flex:1;min-width:180px;max-width:320px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 2px 8px rgba(30,85,40,.06);display:flex;flex-direction:column}
+.card-photo{height:170px;background:var(--green-light);display:flex;align-items:center;justify-content:center;color:var(--green-mid);font-weight:800;font-size:13px;cursor:zoom-in}
+.card-photo img{width:100%;height:100%;object-fit:cover}
+.card-body{padding:14px 16px;flex:1}
+.card h3{font-size:16px;font-weight:900;color:var(--green-dark);margin-bottom:4px}
+.card p.desc{font-size:13.5px;line-height:1.45;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.meta{font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.55}
+.meta b{color:var(--text)}
+.meta a{color:var(--green-dark);font-weight:800}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.badge{font-size:11px;font-weight:800;padding:3px 9px;border-radius:12px;background:var(--green-light);color:var(--green-dark)}
+.b-pending,.b-pending_review{background:var(--yellow-light);color:#9a6a05}
+.b-available,.b-open,.b-visible,.b-active,.b-verified{background:var(--green-light);color:var(--green-dark)}
+.b-rejected,.b-removed,.b-hidden,.b-upheld,.b-unverified{background:var(--red-light);color:var(--red)}
+.b-given,.b-matched,.b-claimed,.b-dismissed,.b-paused{background:#e8f4fb;color:#0878a0}
+.reason{background:var(--red-light);color:var(--red);font-size:12.5px;font-weight:700;border-radius:8px;padding:8px 10px;margin-top:8px}
+.card-actions{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:var(--off-white);flex-wrap:wrap}
+.btn{border:none;border-radius:20px;padding:9px 18px;font-size:13px;font-weight:800}
+.btn-ok{background:var(--green-dark);color:#fff}
+.btn-no{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+.edited-flag{background:#FFF4E0;color:#7a5208;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12.5px;font-weight:700}
+.edited-flag ul,.item-history ul{margin:6px 0 0;padding-left:18px;font-weight:600}
+.item-history{margin-top:8px;background:#EEF6FF;color:#14507F;border-radius:8px;padding:8px 10px;font-size:12.5px}
+.item-history summary{cursor:pointer;font-weight:800}
+.btn-soft{background:#fff;color:var(--green-dark);border:1.5px solid var(--green)}
+.btn:disabled{opacity:.5}
+.empty{text-align:center;color:var(--muted);font-weight:700;padding:50px 10px;background:#fff;border:1px dashed var(--border);border-radius:var(--radius)}
+.members{margin-top:8px;font-size:12.5px;border-top:1px dashed var(--border);padding-top:8px}
+.members div{padding:2px 0}
+
+.row-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.row-card .info{flex:1;min-width:220px}
+.log-row{font-size:13px;padding:9px 4px;border-bottom:1px solid var(--border)}
+.log-row .t{color:var(--muted);font-size:12px;font-weight:700}
+.team-add{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.team-add .inp{max-width:340px}
+.note{background:var(--yellow-light);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;font-weight:700;color:#7a5604;margin-bottom:14px;line-height:1.5}
+
+/* ---------- modal / toast / lightbox ---------- */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:18px;z-index:50}
+.modal{background:#fff;border-radius:16px;padding:22px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h3{color:var(--green-dark);font-weight:900;margin-bottom:6px}
+.modal p{font-size:13.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--green-dark);color:#fff;padding:11px 20px;border-radius:24px;font-weight:800;font-size:14px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw}
+.toast.err{background:var(--red)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:70;padding:16px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+.lightbox.multi{overflow:auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px}
+.lightbox.multi img{max-height:none;width:auto;max-width:min(100%,900px)}
+.card-photo{position:relative}
+.photo-count{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
+.loading{text-align:center;padding:50px;color:var(--muted);font-weight:700}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.who{display:none}.stat-card{flex-basis:124px}}
+</style>
+</head>
+<body>
+
+<!-- ============ SIGN IN ============ -->
+<div id="login-screen" class="login-page hidden">
+  <div class="login-card">
+    <div id="login-logo-slot"><div class="logo-fallback">S&amp;C</div></div>
+    <h1>Share &amp; Care</h1>
+    <div class="login-sub">Admin Portal</div>
+
+    <form id="login-form">
+      <label class="lbl" for="email">Email</label>
+      <input class="inp" id="email" type="email" autocomplete="username" placeholder="you@email.com" required>
+      <label class="lbl" for="password">Password</label>
+      <input class="inp" id="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <button class="login-btn-main" id="login-btn" type="submit">Sign In</button>
+      <button class="login-link" id="forgot-btn" type="button">Forgot password?</button>
+    </form>
+
+    <form id="reset-form" class="hidden">
+      <label class="lbl" for="newpw">Choose a new password</label>
+      <input class="inp" id="newpw" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+      <button class="login-btn-main" type="submit">Save password</button>
+    </form>
+
+    <div id="login-msg"></div>
+    <div class="login-foot">Together for Good · feedafriend.org</div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo" id="top-logo">S&amp;C</div>
+      <div><h1>Share &amp; Care Admin</h1><small id="role-label"></small></div>
+    </div>
+    <div class="topbar-right">
+      <span class="who" id="who"></span>
+      <button class="pill-btn" id="signout">Sign out</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="stats" id="stats"></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="content"><div class="loading">Loading…</div></div>
+  </div>
+</div>
+
+<script>
+const SB_URL = 'https://xbxagukdvgyaoqvbqoic.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhieGFndWtkdmd5YW9xdmJxb2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNDExNDAsImV4cCI6MjA5NTYxNzE0MH0.-NifUdfkr9cZIDDtKNl5aQe9WMZab7l4boAJDAgfb-4';
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+const PHOTO_BUCKET = 'share-care-item-photos';
+const EVIDENCE_BUCKET = 'share-care-evidence';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (d) => d ? new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Qatar', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const label = (s) => String(s || '').replace(/_/g, ' ');
+const badge = (s) => `<span class="badge b-${esc(s)}">${esc(label(s))}</span>`;
+const waLink = (p) => { let d = String(p || '').replace(/\D/g, '').replace(/^00/, ''); if (/^[3-7]\d{7}$/.test(d)) d = '974' + d; return d ? `<a href="https://wa.me/${d}" target="_blank" rel="noopener">${esc(p)}</a>` : ''; };
+
+async function rpc(name, args) {
+  const { data, error } = await sb.rpc(name, args || {});
+  if (error) throw new Error(error.message);
+  return data;
+}
+function toast(msg, isErr) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), isErr ? 5000 : 2500);
+}
+function photoUrl(u) {
+  if (!u) return '';
+  if (/^https?:/i.test(u)) return u;
+  return sb.storage.from(PHOTO_BUCKET).getPublicUrl(u).data.publicUrl;
+}
+/* An item can have several photos saved as one comma-separated value. */
+function photoList(v) {
+  return String(v || '').split(',').map((x) => x.trim()).filter(Boolean).map(photoUrl).filter(Boolean);
+}
+function photoBox(v, extraClass) {
+  const all = photoList(v);
+  if (!all.length) return 'No photo';
+  return `<img loading="lazy" src="${esc(all[0])}" alt="">${all.length > 1 ? `<span class="photo-count">1 / ${all.length}</span>` : ''}`;
+}
+
+/* ---------- logo ---------- */
+const LOGO_SRC = "assets/share-care/faf-logo-square.png";
+function setLogo(src) {
+  $('login-logo-slot').innerHTML = `<div class="logo-slot"><img alt="Feed a Friend" src="${src}"></div>`;
+  $('top-logo').innerHTML = `<img alt="" src="${src}">`;
+}
+function loadLogo() { setLogo(LOGO_SRC); }
+
+/* ---------- modals ---------- */
+function ask({ title, text, field, placeholder, confirm = 'Confirm', danger, select }) {
+  return new Promise((resolve) => {
+    const o = document.createElement('div');
+    o.className = 'overlay';
+    o.innerHTML = `<div class="modal"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+      ${select ? `<select class="sel" id="m-sel">${select.map((s) => `<option value="${esc(s.v)}">${esc(s.t)}</option>`).join('')}</select>` : ''}
+      ${field ? `<textarea class="ta" id="m-in" placeholder="${esc(placeholder || '')}"></textarea>` : ''}
+      <div class="row"><button class="btn btn-soft" id="m-no">Cancel</button><button class="btn ${danger ? 'btn-no' : 'btn-ok'}" id="m-ok">${esc(confirm)}</button></div></div>`;
+    document.body.appendChild(o);
+    const done = (v) => { o.remove(); resolve(v); };
+    o.querySelector('#m-no').onclick = () => done(null);
+    o.addEventListener('click', (e) => { if (e.target === o) done(null); });
+    o.querySelector('#m-ok').onclick = () => done({ text: o.querySelector('#m-in')?.value.trim() || '', sel: o.querySelector('#m-sel')?.value });
+    o.querySelector('#m-in')?.focus();
+  });
+}
+function suspUntil(v) {
+  if (!v || !(new Date(v) > new Date())) return '';
+  return new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function lightbox(src) {
+  const l = document.createElement('div');
+  l.className = 'lightbox' + (String(src).includes('|') ? ' multi' : '');
+  l.innerHTML = String(src).split('|').map((u) => `<img src="${esc(u)}" alt="">`).join('');
+  l.onclick = () => l.remove();
+  document.body.appendChild(l);
+}
+
+/* ---------- sign in / out ---------- */
+function showLogin() { $('app').classList.add('hidden'); $('login-screen').classList.remove('hidden'); }
+function showMsg(t, cls) { $('login-msg').innerHTML = t ? `<div class="msg ${cls}">${esc(t)}</div>` : ''; }
+
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  showMsg('');
+  $('login-btn').disabled = true; $('login-btn').textContent = 'Signing in…';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  $('login-btn').disabled = false; $('login-btn').textContent = 'Sign In';
+  if (error) return showMsg(error.message === 'Invalid login credentials' ? 'Email or password is not right.' : error.message, 'err');
+  await enter();
+});
+$('forgot-btn').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  if (!email) return showMsg('Type your email above first, then tap Forgot password.', 'err');
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  showMsg(error ? error.message : 'If that email has an account, a reset link is on its way.', error ? 'err' : 'ok');
+});
+$('reset-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: $('newpw').value });
+  if (error) return showMsg(error.message, 'err');
+  showMsg('Password saved.', 'ok');
+  $('reset-form').classList.add('hidden'); $('login-form').classList.remove('hidden');
+  history.replaceState(null, '', location.pathname);
+  await enter();
+});
+$('signout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+sb.auth.onAuthStateChange((ev) => {
+  if (ev === 'PASSWORD_RECOVERY') {
+    $('login-screen').classList.remove('hidden'); $('app').classList.add('hidden');
+    $('login-form').classList.add('hidden'); $('reset-form').classList.remove('hidden');
+  }
+});
+
+/* ---------- app state ---------- */
+let me = null, counts = {}, tab = 'items';
+const flt = { items: 'pending_review', requests: 'pending_review', receivers: 'unverified', reports: 'pending', flags: 'new', ratings: 'all' };
+let memberQuery = '';
+
+const TABS = () => [
+  ['items', 'Items', counts.items_pending],
+  ['requests', 'Requests', counts.requests_pending],
+  ['receivers', 'Receivers', counts.receivers_unverified],
+  ['reports', 'No-shows', counts.reports_pending],
+  ['flags', 'Flagged', counts.flags_new],
+  ['ratings', 'Ratings'],
+  ['members', 'Members'],
+  ['activity', 'Activity'],
+  ...(me && me.role === 'super_admin' ? [['team', 'Team']] : [])
+];
+
+async function enter() {
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess.session) return showLogin();
+  let who;
+  try { who = await rpc('sc_admin_whoami'); } catch (e) { who = { ok: false }; }
+  if (!who || !who.ok) {
+    await sb.auth.signOut();
+    showLogin();
+    return showMsg('This account does not have access to the Share & Care admin. Ask Alliyah to add you.', 'err');
+  }
+  me = who;
+  $('login-screen').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('who').textContent = me.name || me.email;
+  $('role-label').textContent = me.role === 'super_admin' ? 'Super admin' : 'Admin';
+  const h = location.hash.replace('#', '');
+  if (TABS().some((t) => t[0] === h)) tab = h;
+  await refreshCounts();
+  render();
+}
+
+async function refreshCounts() {
+  try { counts = await rpc('sc_admin_dashboard'); } catch (e) { counts = {}; }
+  try { counts.flags_new = (await rpc('sc_admin_list_flags', { p_status: 'new' })).length; } catch (e) { counts.flags_new = 0; }
+  const c = counts, card = (cls, n, l, t) => `<button class="stat-card ${cls}" data-go="${t}"><div class="n">${n ?? '–'}</div><div class="l">${l}</div></button>`;
+  $('stats').innerHTML =
+    card('sc-items', c.items_pending, 'Items to review', 'items') +
+    card('sc-live', c.items_live, 'Live items', 'items') +
+    card('sc-given', c.passed_on, 'Passed on', 'items') +
+    card('sc-req', c.requests_pending, 'Requests to review', 'requests') +
+    card('sc-rec', c.receivers_unverified, 'To verify', 'receivers') +
+    card('sc-rep', c.reports_pending, 'No-show reports', 'reports') +
+    card('sc-mem', c.accounts_total, 'Members', 'members');
+  $('tabs').innerHTML = TABS().map(([k, n, ct]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}${ct ? `<span class="c">${ct}</span>` : ''}</button>`).join('');
+}
+
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    const t = go.dataset.go;
+    if (go.classList.contains('sc-live')) flt.items = 'available';
+    else if (t === 'items') flt.items = 'pending_review';
+    return setTab(t);
+  }
+  const tb = e.target.closest('[data-tab]');
+  if (tb) return setTab(tb.dataset.tab);
+  const fb = e.target.closest('[data-flt]');
+  if (fb) { flt[tab] = fb.dataset.flt; return render(); }
+  const ph = e.target.closest('[data-photo]');
+  if (ph) return lightbox(ph.dataset.photo);
+  const ev = e.target.closest('[data-evidence]');
+  if (ev) return openEvidence(ev.dataset.evidence);
+  const act = e.target.closest('[data-act]');
+  if (act) return handleAct(act);
+});
+function setTab(t) { tab = t; location.hash = t; refreshCounts(); render(); }
+
+async function openEvidence(path) {
+  const { data, error } = await sb.storage.from(EVIDENCE_BUCKET).createSignedUrl(path, 300);
+  if (error) return toast('Could not open evidence: ' + error.message, true);
+  window.open(data.signedUrl, '_blank', 'noopener');
+}
+
+const filtersHtml = (list) => `<div class="filters">${list.map(([k, n]) => `<button class="fbtn ${flt[tab] === k ? 'on' : ''}" data-flt="${k}">${n}</button>`).join('')}</div>`;
+const empty = (t) => `<div class="empty">${t}</div>`;
+
+async function render() {
+  const el = $('content');
+  el.innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    if (tab === 'items') el.innerHTML = await viewItems();
+    else if (tab === 'requests') el.innerHTML = await viewRequests();
+    else if (tab === 'receivers') el.innerHTML = await viewReceivers();
+    else if (tab === 'reports') el.innerHTML = await viewReports();
+    else if (tab === 'flags') el.innerHTML = await viewFlags();
+    else if (tab === 'ratings') el.innerHTML = await viewRatings();
+    else if (tab === 'members') { el.innerHTML = await viewMembers(); bindSearch(); }
+    else if (tab === 'activity') el.innerHTML = await viewActivity();
+    else if (tab === 'team') el.innerHTML = await viewTeam();
+  } catch (e) {
+    el.innerHTML = empty('Something went wrong: ' + esc(e.message));
+  }
+}
+
+/* ---------- views ---------- */
+const FIELD_LABEL = { title: 'Name', category: 'Category', condition: 'Condition', description: 'Description', location: 'Location', photos: 'Photos', delivery: 'Delivery' };
+function changeLine(k, c) {
+  if (k === 'photos') {
+    const n = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean).length;
+    return `<li><b>Photos</b> changed (${n(c.from)} → ${n(c.to)})</li>`;
+  }
+  const show = (v) => (v === true ? 'Can deliver' : v === false ? 'Collection only' : (v ? esc(k === 'category' || k === 'condition' ? label(v) : v) : '<i>empty</i>'));
+  return `<li><b>${FIELD_LABEL[k] || esc(k)}:</b> <s>${show(c.from)}</s> → ${show(c.to)}</li>`;
+}
+function editBlock(i, edits, fbs) {
+  let html = '';
+  if (i.status === 'pending_review' && edits.length) {
+    const e = edits[0];
+    html += `<div class="edited-flag"><b>Edited by the poster</b> ${fmt(e.created_at)} (it was ${esc(String(e.from_status).replace('_', ' '))} before)<ul>${Object.keys(e.changes || {}).map((k) => changeLine(k, e.changes[k])).join('')}</ul></div>`;
+  }
+  const events = [
+    ...fbs.map((f) => ({ t: f.created_at, html: `<li><b>Feedback sent</b> ${fmt(f.created_at)}${f.sent_by_email ? ' by ' + esc(f.sent_by_email) : ''}: ${esc(f.message)}</li>` })),
+    ...edits.map((e) => ({ t: e.created_at, html: `<li><b>Edited by poster</b> ${fmt(e.created_at)} (was ${esc(String(e.from_status).replace('_', ' '))}): ${Object.keys(e.changes || {}).map((k) => FIELD_LABEL[k] || k).join(', ')}</li>` }))
+  ].sort((a, b) => new Date(b.t) - new Date(a.t));
+  if (events.length) html += `<details class="item-history"${i.status === 'pending_review' ? ' open' : ''}><summary>History (${events.length})</summary><ul>${events.map((x) => x.html).join('')}</ul></details>`;
+  return html;
+}
+async function viewItems() {
+  const f = flt.items;
+  const all = await rpc('sc_admin_list_items', { p_status: null });
+  const fbMap = {};
+  try {
+    const { data: fbRows } = await sb.from('share_care_item_feedback').select('item_id, message, created_at, sent_by_email').order('created_at', { ascending: false });
+    (fbRows || []).forEach((r) => { (fbMap[r.item_id] = fbMap[r.item_id] || []).push(r); });
+  } catch (_e) {}
+  const edMap = {};
+  try {
+    const { data: edRows } = await sb.from('share_care_item_edits').select('item_id, from_status, changes, created_at').order('created_at', { ascending: false });
+    (edRows || []).forEach((r) => { (edMap[r.item_id] = edMap[r.item_id] || []).push(r); });
+  } catch (_e) {}
+  const list = f === 'all' ? all : all.filter((i) => i.status === f);
+  const n = (s) => all.filter((i) => i.status === s).length;
+  const bar = filtersHtml([['pending_review', `To review (${n('pending_review')})`], ['available', `Live (${n('available')})`], ['given', `Given (${n('given')})`], ['rejected', `Rejected (${n('rejected')})`], ['removed', `Removed (${n('removed')})`], ['all', `All (${all.length})`]]);
+  if (!list.length) return bar + empty('Nothing here.');
+  return bar + `<div class="grid">${list.map((i) => {
+    const pu = photoList(i.photo_url).join('|');
+    const acts = i.status === 'pending_review'
+      ? `<button class="btn btn-ok" data-act="item-approve" data-id="${i.id}" data-susp="${suspUntil(i.poster_suspended_until)}">Approve</button><button class="btn btn-no" data-act="item-reject" data-id="${i.id}">Reject</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
+      : i.status === 'available'
+        ? `<button class="btn btn-no" data-act="item-remove" data-id="${i.id}">Remove from site</button><button class="btn btn-soft" data-act="item-feedback" data-id="${i.id}">Send feedback</button>`
+        : (i.status === 'rejected' || i.status === 'removed')
+          ? `<button class="btn btn-soft" data-act="item-approve" data-id="${i.id}" data-susp="${suspUntil(i.poster_suspended_until)}">Put back live</button>` : '';
+    return `<div class="card">
+      <div class="card-photo" ${pu ? `data-photo="${esc(pu)}"` : ''}>${photoBox(i.photo_url)}</div>
+      <div class="card-body">
+        <h3>${esc(i.title)}</h3>
+        <div class="badges">${ruleBadges((i.title || '') + ' ' + (i.description || ''))}${badge(i.status)}${suspUntil(i.poster_suspended_until) ? `<span class="badge b-removed">Poster suspended until ${suspUntil(i.poster_suspended_until)}</span>` : ''}<span class="badge">${esc(label(i.category))}</span><span class="badge">${esc(label(i.condition))}</span>${i.delivery_available ? '<span class="badge">Delivery offered</span>' : ''}</div>
+        <p class="desc">${esc(i.description)}</p>
+        <div class="meta"><b>${esc(i.poster_name || 'Unknown poster')}</b>${i.poster_phone ? ' · ' + waLink(i.poster_phone) : ''}${i.poster_email ? '<br>' + esc(i.poster_email) : ''}<br>${esc(i.location || i.poster_location || '')}<br>Posted ${fmt(i.created_at)}${i.interest_count ? ` · ${i.interest_count} interested` : ''}</div>
+        ${i.rejection_reason ? `<div class="reason">Reason: ${esc(i.rejection_reason)}</div>` : ''}
+        ${editBlock(i, edMap[i.id] || [], fbMap[i.id] || [])}
+      </div>
+      ${acts ? `<div class="card-actions">${acts}</div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+async function viewRequests() {
+  const f = flt.requests;
+  const all = await rpc('sc_admin_list_requests', { p_status: null });
+  try {
+    const { data: tRows } = await sb.from('share_care_requests').select('id, title');
+    const tmap = {}; (tRows || []).forEach((t) => { tmap[t.id] = t.title; });
+    all.forEach((r) => { r.title = tmap[r.id] || null; });
+  } catch (e) { /* titles optional */ }
+  const list = f === 'all' ? all : all.filter((r) => r.status === f);
+  const n = (s) => all.filter((r) => r.status === s).length;
+  const bar = filtersHtml([['pending_review', `To review (${n('pending_review')})`], ['open', `Open (${n('open')})`], ['claimed', `Claimed (${n('claimed')})`], ['given', `Given (${n('given')})`], ['rejected', `Rejected (${n('rejected')})`], ['all', `All (${all.length})`]]);
+  if (!list.length) return bar + empty('Nothing here.');
+  return bar + `<div class="grid">${list.map((r) => {
+    const pu = photoList(r.photo_url).join('|');
+    const acts = r.status === 'pending_review'
+      ? `<button class="btn btn-ok" data-act="req-approve" data-id="${r.id}" data-susp="${suspUntil(r.requester_suspended_until)}">Approve</button><button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
+      : r.status === 'open' ? `<button class="btn btn-no" data-act="req-reject" data-id="${r.id}">Reject</button>`
+      : r.status === 'rejected' ? `<button class="btn btn-soft" data-act="req-approve" data-id="${r.id}" data-susp="${suspUntil(r.requester_suspended_until)}">Reopen</button>` : '';
+    return `<div class="card">
+      ${pu ? `<div class="card-photo" data-photo="${esc(pu)}">${photoBox(r.photo_url)}</div>` : ''}
+      <div class="card-body">
+        <h3>${esc(r.title || label(r.category))}</h3>
+        <div class="badges">${ruleBadges((r.title || '') + ' ' + (r.description || ''))}${badge(r.status)}${r.title ? `<span class="badge">${esc(label(r.category))}</span>` : ''}${suspUntil(r.requester_suspended_until) ? `<span class="badge b-removed">Member suspended until ${suspUntil(r.requester_suspended_until)}</span>` : ''}${r.receiver_verified === true ? badge('verified') : r.receiver_verified === false ? badge('unverified') : ''}</div>
+        <p class="desc">${esc(r.description)}</p>
+        <div class="meta"><b>${esc(r.requester_name || 'Unknown')}</b>${r.requester_phone ? ' · ' + waLink(r.requester_phone) : ''}${r.requester_email ? '<br>' + esc(r.requester_email) : ''}<br>Requested ${fmt(r.created_at)}${r.claimer_name ? `<br>Claimed by <b>${esc(r.claimer_name)}</b> ${fmt(r.claimed_at)}` : ''}</div>
+        ${r.rejection_reason ? `<div class="reason">Reason: ${esc(r.rejection_reason)}</div>` : ''}
+      </div>
+      ${acts ? `<div class="card-actions">${acts}</div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+const TRUST_ICON = {
+  faf: '<svg viewBox="0 0 80 84" aria-hidden="true"><path d="M40 4 L70 15 V40 C70 59 56 72 40 79 C24 72 10 59 10 40 V15 Z" fill="#08752F"/><path d="M40 57 C27 48 23 41 23 35 C23 29.5 27.5 26 32 26 C35.5 26 38.5 28 40 31 C41.5 28 44.5 26 48 26 C52.5 26 57 29.5 57 35 C57 41 53 48 40 57 Z" fill="#FFFFFF"/></svg>',
+  id: '<svg viewBox="0 0 80 84" aria-hidden="true"><rect x="6" y="16" width="68" height="48" rx="9" fill="#1D6FB8"/><circle cx="26" cy="35" r="6" fill="#FFFFFF"/><path d="M15 55 C15 47.5 20 44.5 26 44.5 C32 44.5 37 47.5 37 55 Z" fill="#FFFFFF"/><rect x="44" y="30" width="22" height="4" rx="2" fill="#FFFFFF"/><rect x="44" y="39" width="16" height="4" rx="2" fill="#FFFFFF"/><circle cx="62" cy="58" r="14" fill="#FFFFFF"/><circle cx="62" cy="58" r="11" fill="#1D6FB8"/><path d="M56.5 58.5 L60.5 62.5 L68 54.5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+function trustBadge(t) {
+  if (t === 'faf') return '<span class="badge b-verified" title="Checked and approved by Feed a Friend"><span style="display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:3px;">' + TRUST_ICON.faf.replace('<svg ', '<svg width="13" height="13" ') + '</span>FAF Verified</span>';
+  if (t === 'id') return '<span class="badge" style="background:#E6F0FA;color:#14507F" title="ID checked, circumstances not assessed"><span style="display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:3px;">' + TRUST_ICON.id.replace('<svg ', '<svg width="13" height="13" ') + '</span>ID Verified</span>';
+  return '';
+}
+
+async function viewReceivers() {
+  const f = flt.receivers;
+  const all = (await rpc('sc_admin_list_receivers'));
+  const live = all.filter((r) => r.status !== 'removed');
+  const list = f === 'all' ? live : f === 'removed' ? all.filter((r) => r.status === 'removed') : live.filter((r) => f === 'verified' ? r.verified : !r.verified);
+  const bar = filtersHtml([['unverified', `To verify (${live.filter((r) => !r.verified).length})`], ['verified', `Verified (${live.filter((r) => r.verified).length})`], ['all', `All (${live.length})`], ['removed', 'Removed']]);
+  if (!list.length) return bar + empty('Nothing here.');
+  return bar + `<div class="grid">${list.map((r) => `<div class="card">
+    <div class="card-body">
+      <h3>${esc(r.full_name)}</h3>
+      <div class="badges">${trustBadge(r.trust)}${badge(r.verified ? 'verified' : 'unverified')}${badge(r.status)}<span class="badge">${esc(r.household_type)}${r.household_size ? ' of ' + esc(r.household_size) : ''}</span>${(r.verified_sources || []).map((s) => `<span class="badge">via ${esc(s)}</span>`).join('')}</div>
+      <div class="meta">${r.whatsapp ? waLink(r.whatsapp) + '<br>' : ''}${r.email ? esc(r.email) + '<br>' : ''}QID: <b>${esc(r.qid_number || 'none on file')}</b><br>${esc(r.location || '')}<br>Registered ${fmt(r.created_at)}</div>
+      ${(r.needs_categories || []).length ? `<div class="badges">${r.needs_categories.map((c) => `<span class="badge">${esc(label(c))}</span>`).join('')}</div>` : ''}
+      ${r.needs_notes ? `<p class="desc">${esc(r.needs_notes)}</p>` : ''}
+      ${(r.members || []).length ? `<div class="members"><b>Household</b>${r.members.map((m) => `<div>${esc(m.full_name || '—')} <span style="color:var(--muted)">${esc(m.relationship || (m.is_primary ? 'primary' : ''))}${m.gender ? ' · ' + esc(m.gender) : ''}${m.nationality ? ' · ' + esc(m.nationality) : ''}${m.dob ? ' · born ' + esc(m.dob) : ''}${m.qid_expiry ? ' · ID exp ' + esc(m.qid_expiry) + (m.qid_expiry < new Date().toISOString().slice(0, 10) ? ' (EXPIRED)' : '') : ''}</span></div>`).join('')}</div>` : ''}
+    </div>
+    <div class="card-actions">
+      ${r.status === 'removed'
+        ? `<button class="btn btn-soft" data-act="rec-status" data-st="active" data-id="${r.id}">Restore</button>`
+        : `${r.verified ? `<button class="btn btn-soft" data-act="rec-unverify" data-id="${r.id}">Un-verify</button>` : `<button class="btn btn-ok" data-act="rec-verify" data-id="${r.id}">Verify</button>`}
+           ${r.status === 'paused' ? `<button class="btn btn-soft" data-act="rec-status" data-st="active" data-id="${r.id}">Resume</button>` : `<button class="btn btn-soft" data-act="rec-status" data-st="paused" data-id="${r.id}">Pause</button>`}
+           <button class="btn btn-no" data-act="rec-status" data-st="removed" data-id="${r.id}">Remove</button>`}
+    </div></div>`).join('')}</div>`;
+}
+
+function ruleBadges(text) {
+  const l = window.ScRules ? ScRules.labels(text, 'en') : [];
+  return l.map((x) => `<span class="badge b-removed" title="Automatic check against the Community Guidelines. Please read the post.">&#9873; ${esc(x)}</span>`).join('');
+}
+function noShowBadge(all, r) {
+  if (!r.reported_user_id) return '';
+  const n = all.filter((x) => x.reported_user_id === r.reported_user_id && x.status !== 'dismissed').length;
+  return n >= 3 ? ` <span class="badge b-removed">${n} no-show reports. Consider a suspension review</span>` : '';
+}
+
+async function viewReports() {
+  const f = flt.reports;
+  const all = await rpc('sc_admin_list_reports');
+  const list = f === 'all' ? all : all.filter((r) => r.status === f);
+  const bar = filtersHtml([['pending', `Pending (${all.filter((r) => r.status === 'pending').length})`], ['upheld', 'Upheld'], ['dismissed', 'Dismissed'], ['all', `All (${all.length})`]]);
+  if (!list.length) return bar + empty('No no-show reports.');
+  return bar + list.map((r) => `<div class="row-card"><div class="info">
+    <b>${esc(r.reported_name || 'Unknown')}</b> reported by ${esc(r.reporter_name || 'Unknown')} ${badge(r.status)}${noShowBadge(all, r)}
+    <div class="meta">${r.item_title ? 'Item: <b>' + esc(r.item_title) + '</b><br>' : ''}${r.request_text ? 'Request: ' + esc(r.request_text) + '<br>' : ''}${r.reported_phone ? waLink(r.reported_phone) + ' · ' : ''}${fmt(r.created_at)}${r.reported_suspended_until && new Date(r.reported_suspended_until) > new Date() ? `<br><b>Suspended until ${fmt(r.reported_suspended_until)}</b>` : ''}</div>
+    ${r.admin_notes ? `<div class="meta">Notes: ${esc(r.admin_notes)}</div>` : ''}
+    ${r.evidence_path ? `<button class="btn btn-soft" style="margin-top:6px" data-evidence="${esc(r.evidence_path)}">View evidence</button>` : ''}
+  </div><div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${r.status === 'pending' ? `<button class="btn btn-ok" data-act="rep-upheld" data-id="${r.id}" data-user="${r.reported_user_id}">Uphold</button><button class="btn btn-soft" data-act="rep-dismissed" data-id="${r.id}">Dismiss</button>` : `<button class="btn btn-soft" data-act="rep-pending" data-id="${r.id}">Re-open</button>`}
+  </div></div>`).join('');
+}
+
+async function viewFlags() {
+  const f = flt.flags;
+  const all = await rpc('sc_admin_list_flags', { p_status: null });
+  const list = f === 'all' ? all : all.filter((r) => r.status === f);
+  const n = (st) => all.filter((r) => r.status === st).length;
+  const bar = filtersHtml([['new', `New (${n('new')})`], ['reviewed', 'Reviewed'], ['dismissed', 'Dismissed'], ['all', `All (${all.length})`]]);
+  if (!list.length) return bar + empty('No reports about listings.');
+  const live = (r) => (r.target_type === 'item' && r.target_status === 'available') || (r.target_type === 'request' && r.target_status === 'open');
+  return bar + list.map((r) => `<div class="row-card"><div class="info">
+    <b>${esc(r.target_label || 'Removed')}</b> <span class="badge">${esc(r.target_type)}</span>${r.target_status ? ' ' + badge(r.target_status) : ''} ${badge(r.status === 'new' ? 'pending' : r.status)}
+    <div class="meta">Reason: <b>${esc(r.reason)}</b><br>${r.details ? esc(r.details) + '<br>' : ''}Reported by ${esc(r.reporter_name || 'Unknown')} · ${fmt(r.created_at)}</div>
+  </div><div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${live(r) && r.target_type === 'item' ? `<button class="btn btn-no" data-act="item-remove" data-id="${r.target_id}">Remove listing</button>` : ''}
+    ${live(r) && r.target_type === 'request' ? `<button class="btn btn-no" data-act="req-reject" data-id="${r.target_id}">Reject request</button>` : ''}
+    ${r.status === 'new' ? `<button class="btn btn-ok" data-act="flag-reviewed" data-id="${r.id}">Mark reviewed</button><button class="btn btn-soft" data-act="flag-dismissed" data-id="${r.id}">Dismiss</button>` : `<button class="btn btn-soft" data-act="flag-new" data-id="${r.id}">Reopen</button>`}
+  </div></div>`).join('');
+}
+
+async function viewRatings() {
+  const all = await rpc('sc_admin_list_ratings');
+  if (!all.length) return empty('No ratings yet.');
+  return all.map((g) => `<div class="row-card"><div class="info">
+    <b>${'★'.repeat(g.stars)}${'☆'.repeat(5 - g.stars)}</b> ${esc(g.rated_name || 'Unknown')} rated by ${esc(g.rater_name || 'Unknown')} ${badge(g.status)}
+    <div class="meta">${g.item_title ? esc(g.item_title) + ' · ' : ''}${fmt(g.created_at)}${g.admin_notes ? '<br>Notes: ' + esc(g.admin_notes) : ''}</div>
+    ${g.evidence_path ? `<button class="btn btn-soft" style="margin-top:6px" data-evidence="${esc(g.evidence_path)}">View evidence</button>` : ''}
+  </div><div>${g.status === 'visible' ? `<button class="btn btn-no" data-act="rate-hidden" data-id="${g.id}">Hide</button>` : `<button class="btn btn-soft" data-act="rate-visible" data-id="${g.id}">Show</button>`}</div></div>`).join('');
+}
+
+async function viewMembers() {
+  const all = await rpc('sc_admin_list_accounts');
+  window._members = all;
+  return `<div class="filters"><input class="inp search" id="msearch" placeholder="Search name, phone or email" value="${esc(memberQuery)}"></div><div id="mlist">${memberList()}</div>`;
+}
+function memberList() {
+  const q = memberQuery.toLowerCase();
+  const list = (window._members || []).filter((a) => !q || [a.full_name, a.phone, a.email, a.username].some((v) => (v || '').toLowerCase().includes(q)));
+  if (!list.length) return empty('No members found.');
+  return list.map((a) => {
+    const susp = a.suspended_until && new Date(a.suspended_until) > new Date();
+    return `<div class="row-card"><div class="info"><b>${esc(a.full_name || a.username || 'Unnamed')}</b> ${trustBadge(a.trust)} ${a.is_receiver ? '<span class="badge">receiver</span>' : ''} ${susp ? '<span class="badge b-removed">suspended</span>' : ''}
+      <div class="meta">${a.phone ? waLink(a.phone) + ' · ' : ''}${esc(a.email || '')}<br>${esc(a.location || '')} · joined ${fmt(a.created_at)} · ${a.items_posted} item${a.items_posted === 1 ? '' : 's'} posted${susp ? `<br><b>Suspended until ${fmt(a.suspended_until)}</b>` : ''}</div></div>
+      <div>${susp ? `<button class="btn btn-soft" data-act="mem-lift" data-user="${a.user_id}">Lift suspension</button>` : `<button class="btn btn-no" data-act="mem-suspend" data-user="${a.user_id}" data-name="${esc(a.full_name)}">Suspend</button>`}</div></div>`;
+  }).join('');
+}
+function bindSearch() {
+  const s = $('msearch'); if (!s) return;
+  s.addEventListener('input', () => { memberQuery = s.value; $('mlist').innerHTML = memberList(); });
+}
+
+async function viewActivity() {
+  const rows = await rpc('sc_admin_activity', { p_limit: 150 });
+  if (!rows.length) return empty('No admin actions yet.');
+  return `<div class="card"><div class="card-body">${rows.map((r) => `<div class="log-row"><b>${esc(label(r.action))}</b> by ${esc(r.admin_email || 'unknown')}
+    ${r.detail && r.detail.reason ? ` — “${esc(r.detail.reason)}”` : ''}${r.detail && r.detail.email ? ` — ${esc(r.detail.email)}` : ''}
+    <div class="t">${fmt(r.created_at)}${r.target_table ? ' · ' + esc(r.target_table.replace('share_care_', '')) : ''}</div></div>`).join('')}</div></div>`;
+}
+
+async function viewTeam() {
+  const team = await rpc('sc_admin_team');
+  return `<div class="note">Anyone you add here can approve and reject items, requests and receivers. They must already have an account (any Feed a Friend or Share &amp; Care login). Removing someone only takes away Share &amp; Care access.</div>
+  <div class="team-add"><input class="inp" id="newadmin" type="email" placeholder="Email of the person to add"><button class="btn btn-ok" data-act="team-add">Add admin</button></div>
+  ${team.map((t) => `<div class="row-card"><div class="info"><b>${esc(t.name || t.email)}</b> <span class="badge b-verified">${t.role === 'super_admin' ? 'super admin' : 'admin'}</span><div class="meta">${esc(t.email)}</div></div>
+    ${t.role === 'admin' ? `<button class="btn btn-no" data-act="team-remove" data-user="${t.user_id}" data-name="${esc(t.email)}">Remove access</button>` : ''}</div>`).join('')}`;
+}
+
+/* ---------- actions ---------- */
+async function handleAct(btn) {
+  const a = btn.dataset.act, id = btn.dataset.id, user = btn.dataset.user;
+  if ((a === 'item-approve' || a === 'req-approve') && btn.dataset.susp) {
+    await ask({ title: 'Cannot approve: member is suspended', text: 'This member is suspended until ' + btn.dataset.susp + ', so this ' + (a === 'item-approve' ? 'item' : 'request') + ' cannot go live. Lift the suspension in Members first, or reject it.', confirm: 'OK' });
+    return;
+  }
+  btn.disabled = true;
+  try {
+    if (a === 'item-approve') { await rpc('sc_admin_review_item', { p_id: id, p_decision: 'approve' }); toast('Item is live'); }
+    else if (a === 'item-reject') {
+      const r = await ask({ title: 'Reject this item?', text: 'The reason is shown to the person who posted it.', field: true, placeholder: 'e.g. Photo is unclear — please repost with a clearer photo', confirm: 'Reject', danger: true });
+      if (!r) return (btn.disabled = false);
+      await rpc('sc_admin_review_item', { p_id: id, p_decision: 'reject', p_reason: r.text }); toast('Item rejected');
+    }
+    else if (a === 'item-feedback') {
+      const r = await ask({ title: 'Send feedback to the poster', text: 'They will see this on their My Account page. The item stays as it is. Use short, simple words.', field: true, placeholder: 'e.g. Please add a clearer photo of the front', confirm: 'Send' });
+      if (!r) return (btn.disabled = false);
+      if (!String(r.text || '').trim()) { toast('Please write a message', true); return (btn.disabled = false); }
+      await rpc('sc_admin_send_feedback', { p_id: id, p_message: r.text }); toast('Feedback sent');
+    }
+    else if (a === 'item-remove') {
+      const r = await ask({ title: 'Remove from the site?', text: 'It will stop showing in Browse Items.', field: true, placeholder: 'Reason (optional)', confirm: 'Remove', danger: true });
+      if (!r) return (btn.disabled = false);
+      await rpc('sc_admin_review_item', { p_id: id, p_decision: 'remove', p_reason: r.text }); toast('Item removed');
+    }
+    else if (a === 'req-approve') { await rpc('sc_admin_review_request', { p_id: id, p_decision: 'approve' }); toast('Request is open'); }
+    else if (a === 'req-reject') {
+      const r = await ask({ title: 'Reject this request?', field: true, placeholder: 'Reason', confirm: 'Reject', danger: true });
+      if (!r) return (btn.disabled = false);
+      await rpc('sc_admin_review_request', { p_id: id, p_decision: 'reject', p_reason: r.text }); toast('Request rejected');
+    }
+    else if (a.startsWith('flag-')) { await rpc('sc_admin_resolve_flag', { p_id: id, p_status: a.slice(5) }); toast('Report ' + a.slice(5)); }
+    else if (a === 'rec-verify') { await rpc('sc_admin_set_receiver', { p_id: id, p_verified: true }); toast('Receiver verified'); }
+    else if (a === 'rec-unverify') { await rpc('sc_admin_set_receiver', { p_id: id, p_verified: false }); toast('Verification removed'); }
+    else if (a === 'rec-status') {
+      const st = btn.dataset.st;
+      if (st === 'removed') { const ok = await ask({ title: 'Remove this receiver?', text: 'They will no longer be able to request items. You can restore them later.', confirm: 'Remove', danger: true }); if (!ok) return (btn.disabled = false); }
+      await rpc('sc_admin_set_receiver', { p_id: id, p_status: st }); toast('Receiver updated');
+    }
+    else if (a.startsWith('rep-')) {
+      const st = a.slice(4);
+      let notes = null;
+      if (st !== 'pending') {
+        const r = await ask({ title: st === 'upheld' ? 'Uphold this report?' : 'Dismiss this report?', field: true, placeholder: 'Notes for the record (optional)', confirm: st === 'upheld' ? 'Uphold' : 'Dismiss' });
+        if (!r) return (btn.disabled = false);
+        notes = r.text || null;
+      }
+      await rpc('sc_admin_review_report', { p_id: id, p_status: st, p_notes: notes });
+      toast('Report ' + st);
+      if (st === 'upheld' && user) {
+        const s = await ask({ title: 'Suspend this member too?', text: 'Optional. You can also do this later from Members.', select: [{ v: '30', t: '30 days (standard)' }, { v: '7', t: '7 days' }, { v: '90', t: '90 days' }, { v: '0', t: 'No suspension' }], confirm: 'Apply' });
+        if (s && s.sel !== '0') { await rpc('sc_admin_suspend', { p_user_id: user, p_days: parseInt(s.sel, 10) }); toast('Member suspended'); }
+      }
+    }
+    else if (a.startsWith('rate-')) {
+      const st = a.slice(5);
+      await rpc('sc_admin_review_rating', { p_id: id, p_status: st }); toast(st === 'hidden' ? 'Rating hidden' : 'Rating visible');
+    }
+    else if (a === 'mem-suspend') {
+      const r = await ask({ title: 'Suspend ' + (btn.dataset.name || 'this member') + '?', text: 'They will not be able to post or request while suspended.', select: [{ v: '7', t: '7 days' }, { v: '30', t: '30 days' }, { v: '90', t: '90 days' }, { v: '365', t: '1 year' }], confirm: 'Suspend', danger: true });
+      if (!r) return (btn.disabled = false);
+      await rpc('sc_admin_suspend', { p_user_id: user, p_days: parseInt(r.sel, 10) }); toast('Member suspended');
+    }
+    else if (a === 'mem-lift') { await rpc('sc_admin_suspend', { p_user_id: user, p_days: 0 }); toast('Suspension lifted'); }
+    else if (a === 'team-add') {
+      const email = $('newadmin').value.trim();
+      if (!email) { toast('Enter an email first', true); return (btn.disabled = false); }
+      await rpc('sc_admin_add_admin', { p_email: email }); toast('Admin added');
+    }
+    else if (a === 'team-remove') {
+      const r = await ask({ title: 'Remove access?', text: (btn.dataset.name || 'This person') + ' will no longer be able to open the Share & Care admin.', confirm: 'Remove access', danger: true });
+      if (!r) return (btn.disabled = false);
+      await rpc('sc_admin_remove_admin', { p_user_id: user }); toast('Access removed');
+    }
+    await refreshCounts();
+    await render();
+  } catch (e) {
+    toast(e.message, true);
+    btn.disabled = false;
+  }
+}
+
+/* ---------- start ---------- */
+(async () => {
+  loadLogo();
+  const hash = location.hash;
+  if (hash.includes('type=recovery')) return; // onAuthStateChange shows the new-password form
+  const { data } = await sb.auth.getSession();
+  if (data.session) await enter(); else showLogin();
+})();
+</script>
+<script src="share-care-rules.js"></script>
+</body>
+</html>

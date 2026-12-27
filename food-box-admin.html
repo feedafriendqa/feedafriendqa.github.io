@@ -338,8 +338,8 @@ select.edit-field{cursor:pointer;}
       <div class="stat-card sc-new" onclick="setFilterFromTile('new')"><div class="num" id="stat-new">–</div><div class="lbl">New</div></div>
       <div class="stat-card sc-pending" onclick="setFilterFromTile('pending')"><div class="num" id="stat-pending">–</div><div class="lbl">Pending</div></div>
       <div class="stat-card sc-approved" onclick="setFilterFromTile('approved')"><div class="num" id="stat-approved">–</div><div class="lbl">Approved</div></div>
-      <div class="stat-card sc-active" onclick="setFilterFromTile('confirmed')"><div class="num" id="stat-active">–</div><div class="lbl">Confirmed</div></div>
-      <div class="stat-card sc-boxes" onclick="setFilterFromTile('confirmed')"><div class="num" id="stat-boxes-needed">–</div><div class="lbl">Boxes needed</div></div>
+      <div class="stat-card sc-active" onclick="setFilterFromTile('confirmed')"><div class="num" id="stat-active">–</div><div class="lbl" id="lbl-stat-active">Confirmed</div></div>
+      <div class="stat-card sc-boxes" onclick="setFilterFromTile('confirmed')"><div class="num" id="stat-boxes-needed">–</div><div class="lbl" id="lbl-stat-boxes">Boxes needed</div></div>
       <div class="stat-card sc-archived" onclick="setFilterFromTile('archived')"><div class="num" id="stat-archived">–</div><div class="lbl">Archived</div></div>
       <div class="stat-card sc-review" onclick="setFilterFromTile('review')"><div class="num" id="stat-translation">–</div><div class="lbl">Needs review</div></div>
       <div class="stat-card sc-wbb" onclick="setFilterFromTile('wbb_review')"><div class="num" id="stat-wbb-review">–</div><div class="lbl">🍼 Pregnant — verify WBB</div></div>
@@ -379,6 +379,7 @@ select.edit-field{cursor:pointer;}
             <th>Household</th>
             <th>Disposable income</th>
             <th>Date</th>
+            <th>Last activity</th>
             <th>Lang</th>
             <th>Status</th>
             <th>Boxes</th>
@@ -750,13 +751,13 @@ function toWesternDigits(val) {
 // "55123456", "00974…"), so normalise to full international digits first:
 // 8-digit local numbers get Qatar's 974 prefix. Returns '' when there is no
 // usable number. stopPropagation stops the click also opening the table row.
-function waLink(num) {
+function waLink(num, appId) {
   if (!num) return '';
   var d = toWesternDigits(num).replace(/\D/g, '');
   if (d.indexOf('00') === 0) d = d.slice(2);
   if (d.length === 8) d = '974' + d;
   if (d.length < 10) return '';
-  return '<a class="wa-link" href="https://wa.me/' + d + '" target="_blank" rel="noopener" title="Message on WhatsApp" aria-label="Message on WhatsApp" onclick="event.stopPropagation()">' +
+  return '<a class="wa-link" href="https://wa.me/' + d + '" target="_blank" rel="noopener" title="Message on WhatsApp" aria-label="Message on WhatsApp" onclick="event.stopPropagation()' + (appId ? ";logWaOpen(\'" + appId + "\')" : '') + '">' +
     '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23 2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.41 5.83c0 4.54-3.7 8.22-8.23 8.22zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29z"/></svg></a>';
 }
 
@@ -852,6 +853,24 @@ function loadCurrentDistribution() {
     }
   }).catch(function(){});
 }
+// The Confirmed / Boxes needed tiles are scoped to the round that is next to
+// be distributed (earliest non-closed round dated today or later), NOT the
+// "current" open round, because families can already confirm for the next
+// month (e.g. December) while November's boxes are still going out.
+var TILE_ROUND_ID = null;
+var TILE_ROUND_LABEL = null;
+function loadTileRound() {
+  return apiHeadersAsync().then(function(headers) {
+    return fetch(SUPABASE_URL + '/rest/v1/distribution_rounds?select=id,name,distribution_date,status&status=neq.closed&order=distribution_date.asc', { headers: headers });
+  }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
+    if (!rows || !rows.length) return;
+    var today = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Qatar'});
+    var pick = rows.filter(function(x){ return x.distribution_date >= today; })[0] || rows[0];
+    TILE_ROUND_ID = pick.id;
+    TILE_ROUND_LABEL = (pick.name || '').split(' ')[0] || null;
+    if (typeof updateStats === 'function' && allApps && allApps.length) updateStats();
+  }).catch(function(){});
+}
 var myRole = 'admin';
 var myLanguages = null;
 var myName = null;
@@ -881,6 +900,16 @@ function autoAssign(app) {
   if ((app.nationality||'').toLowerCase() === 'bangladeshi') return 'Badana';
   // Default → Alliyah
   return 'Alliyah';
+}
+
+// Boxes a household needs PER DISTRIBUTION = ceil(household_size / 4);
+// household_size 0/NULL counts as 1. Same rule as the generated database
+// column food_box_applications.boxes_needed (which is what to query/search).
+// Computed from household_size here, not read from boxes_needed, because the
+// in-page row is edited locally on save and its boxes_needed would be stale
+// until the next reload. NOT max_boxes (that is the lifetime cap).
+function boxesNeededFor(a) {
+  return Math.ceil(((a && a.household_size) || 1) / 4);
 }
 
 function resolveStatus(app) {
@@ -1043,6 +1072,7 @@ async function handleAdminSession(session) {
   }
 
   loadCurrentDistribution();
+  loadTileRound();
   loadTopupRequests();
 
   // Lightweight background check so the Approvals nav button shows a
@@ -1253,7 +1283,7 @@ function loadAllMembersForSearch() {
   membersByApp = {};
   var pageSize = 1000;
   function fetchPage(offset, headers) {
-    return fetch(SUPABASE_URL + '/rest/v1/food_box_members?select=application_id,full_name,full_name_en,qid_number,whatsapp,is_pregnant&order=id&offset=' + offset + '&limit=' + pageSize, {
+    return fetch(SUPABASE_URL + '/rest/v1/food_box_members?select=application_id,full_name,full_name_en,qid_number,whatsapp,is_pregnant,dob,diaper_size,diaper_exception&order=id&offset=' + offset + '&limit=' + pageSize, {
       headers: headers
     }).then(function(r) { return r.json(); }).then(function(rows) {
       rows = Array.isArray(rows) ? rows : [];
@@ -1313,22 +1343,53 @@ function hasPregnantPerson(a) {
   return mems.some(function(m) { return m.is_pregnant; });
 }
 
+// Diaper sizes for the case handler to remove: a child aged 4 or over, or a
+// second set in one family that isn't for twins. Ages are taken at the next
+// distribution (1st of next month). Approved exceptions are not flagged.
+function diaperFlags(a) {
+  var now = new Date();
+  var next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  var out = [], under4 = [];
+  (membersByApp[a.id] || []).forEach(function(m) {
+    var size = (m.diaper_size || '').trim();
+    if (!size || size === 'Not needed' || m.diaper_exception || !m.dob) return;
+    var d = new Date(m.dob + 'T00:00:00');
+    var fourth = new Date(d.getFullYear() + 4, d.getMonth(), d.getDate());
+    if (fourth <= next) out.push((m.full_name_en || m.full_name || 'Child') + ' is 4 or over: remove size ' + size);
+    else under4.push(m);
+  });
+  var youngest = under4.reduce(function(y, m) { return m.dob > y ? m.dob : y; }, '');
+  under4.forEach(function(m) {
+    if (m.dob !== youngest) out.push((m.full_name_en || m.full_name || 'Child') + ' is not the youngest: remove size ' + (m.diaper_size || '').trim());
+  });
+  return out;
+}
+
+function needsDiaperRemoval(a) {
+  var s = resolveStatus(a);
+  return (s === 'confirmed' || s === 'approved') && diaperFlags(a).length > 0;
+}
+
 function updateStats() {
   var scoped = myCasesOnly ? allApps.filter(function(a){ return (a.assigned_to || autoAssign(a)) === myName; }) : allApps;
   document.getElementById('stat-total').textContent = scoped.length;
   document.getElementById('stat-new').textContent = scoped.filter(function(a){return resolveStatus(a)==='new';}).length;
   document.getElementById('stat-pending').textContent = scoped.filter(function(a){return resolveStatus(a)==='pending';}).length;
   document.getElementById('stat-approved').textContent = scoped.filter(function(a){return resolveStatus(a)==='approved';}).length;
-  document.getElementById('stat-active').textContent = scoped.filter(function(a){return resolveStatus(a)==='confirmed';}).length;
+  var inTileRound = function(a){ return !TILE_ROUND_ID || a.confirmed_round_id === TILE_ROUND_ID; };
+  document.getElementById('stat-active').textContent = scoped.filter(function(a){return resolveStatus(a)==='confirmed' && inTileRound(a);}).length;
+  var lblA = document.getElementById('lbl-stat-active'), lblB = document.getElementById('lbl-stat-boxes');
+  if (lblA) lblA.textContent = TILE_ROUND_ID && TILE_ROUND_LABEL ? 'Confirmed · ' + TILE_ROUND_LABEL : 'Confirmed';
+  if (lblB) lblB.textContent = TILE_ROUND_ID && TILE_ROUND_LABEL ? 'Boxes needed · ' + TILE_ROUND_LABEL : 'Boxes needed';
   // 1 box feeds 3-4 people, so a household needs ceil(size / 4) boxes at
   // each delivery. Only Confirmed cases count here, since those are the
   // ones actually due a box at the next distribution.
   var boxesNeeded = scoped
-    .filter(function(a){ return resolveStatus(a) === 'confirmed'; })
-    .reduce(function(sum, a){ return sum + Math.ceil((a.household_size || 1) / 4); }, 0);
+    .filter(function(a){ return resolveStatus(a) === 'confirmed' && inTileRound(a); })
+    .reduce(function(sum, a){ return sum + boxesNeededFor(a); }, 0);
   document.getElementById('stat-boxes-needed').textContent = boxesNeeded;
   document.getElementById('stat-archived').textContent = scoped.filter(function(a){return resolveStatus(a)==='archived';}).length;
-  document.getElementById('stat-translation').textContent = scoped.filter(function(a){return a.translation_pending || a.pregnancy_review || a.diaper_formula_review;}).length;
+  document.getElementById('stat-translation').textContent = scoped.filter(function(a){return a.translation_pending || a.pregnancy_review || a.diaper_formula_review || needsDiaperRemoval(a);}).length;
   document.getElementById('stat-wbb-review').textContent = scoped.filter(function(a){
     return hasPregnantPerson(a) && !a.wbb_case_created && ['duplicate','rejected','rejected_reapply','blocked','archived'].indexOf(resolveStatus(a)) === -1;
   }).length;
@@ -1361,6 +1422,53 @@ var ZONE_AREA = {
   90:'Wakrah',91:'Wakrah',92:'Wakrah',93:'Wakrah',94:'Wakrah',95:'Wakrah',98:'Wakrah'
 };
 
+// Latest entry in a case's comment log (note, call, WhatsApp or merge).
+function parseCaseNotes(raw, createdAt) {
+  try { var c = JSON.parse(raw || '[]'); if (Array.isArray(c)) return c; } catch (e) {}
+  return raw ? [{type:'note', text:raw, ts:createdAt || new Date().toISOString(), author:'Admin'}] : [];
+}
+
+function lastActivityHtml(app) {
+  var last = null;
+  parseCaseNotes(app.admin_notes, app.created_at).forEach(function(c) {
+    var t = Date.parse(c.ts);
+    if (!isNaN(t) && (!last || t > last.t)) last = { t: t, type: c.type };
+  });
+  if (!last) return '<span style="color:var(--muted);">–</span>';
+  var label = last.type === 'whatsapp' ? '💬 WhatsApp' : last.type === 'call' ? '📞 Call' : last.type === 'merge' ? '🔗 Merge' : '📝 Note';
+  return new Date(last.t).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) +
+    '<div style="color:var(--muted);font-size:11px;">' + label + '</div>';
+}
+
+// Tapping a WhatsApp icon adds an entry to the case's comment log, so the
+// "Last activity" column updates by itself. Notes are re-read first so a
+// colleague's newer comment isn't overwritten by a stale copy.
+function logWaOpen(id) {
+  var app = allApps.find(function(a){ return a.id === id; });
+  if (!app || String(id).indexOf('demo') === 0) return;
+  var url = SUPABASE_URL + '/rest/v1/food_box_applications?id=eq.' + id;
+  apiHeadersAsync().then(function(headers) {
+    return fetch(url + '&select=admin_notes', { headers: headers }).then(function(r) {
+      if (!r.ok) throw new Error('status ' + r.status);
+      return r.json();
+    }).then(function(rows) {
+      if (!rows.length) throw new Error('case not found');
+      var comments = parseCaseNotes(rows[0].admin_notes, app.created_at);
+      comments.push({ type:'whatsapp', text:'WhatsApp chat opened from the admin.', ts:new Date().toISOString(), author: myName || 'Admin' });
+      var notesJson = JSON.stringify(comments);
+      return fetch(url, {
+        method: 'PATCH', headers: Object.assign({'Prefer':'return=representation'}, headers),
+        body: JSON.stringify({ admin_notes: notesJson })
+      }).then(function(r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
+        .then(function(saved) {
+          if (!saved.length) throw new Error('nothing saved');
+          app.admin_notes = notesJson;
+          filterApps();
+        });
+    });
+  }).catch(function(e) { alert('WhatsApp opened, but the activity date was not saved: ' + e.message); });
+}
+
 function renderTable(apps) {
   var tbody = document.getElementById('apps-tbody');
   var table = document.getElementById('apps-table');
@@ -1378,6 +1486,7 @@ function renderTable(apps) {
     if (app.translation_pending) statusBadge += '<span class="badge badge-translation">🌐</span>';
     if (app.pregnancy_review) statusBadge += '<span class="badge badge-preg" title="Pregnancy needs checking">🤰⚠</span>';
     if (app.diaper_formula_review) statusBadge += '<span class="badge badge-preg" title="Diaper/formula needs moving to the child">🧷⚠</span>';
+    if (needsDiaperRemoval(app)) statusBadge += '<span class="badge badge-preg" title="Diaper size to remove">🧷 Remove</span>';
     // Tags
     var tags = Array.isArray(app.tags) ? app.tags : (app.tags ? JSON.parse(app.tags) : []);
     var tagHtml = '';
@@ -1397,11 +1506,12 @@ function renderTable(apps) {
     var tr = document.createElement('tr');
     tr.onclick = function() { viewApp(app.id); };
     tr.innerHTML = '<td><div class="name-cell">' + name + '</div><div class="sub-cell">' + qid + '</div>' + (tagHtml ? '<div style="margin-top:4px;">' + tagHtml + '</div>' : '') + '</td>' +
-      '<td style="white-space:nowrap;font-size:12px;">' + (app.whatsapp || '–') + waLink(app.whatsapp) + '</td>' +
+      '<td style="white-space:nowrap;font-size:12px;">' + (app.whatsapp || '–') + waLink(app.whatsapp, app.id) + '</td>' +
       '<td>' + (app.area||'–') + '</td>' +
       '<td>' + (app.household_size||1) + ' people</td>' +
       '<td><span style="font-weight:800;font-size:13px;' + dispColor + '">QAR ' + Math.round(disp).toLocaleString() + '</span></td>' +
       '<td style="font-size:12px;color:var(--muted);">' + date + '</td>' +
+      '<td style="font-size:12px;white-space:nowrap;">' + lastActivityHtml(app) + '</td>' +
       '<td>' + langTag + '</td>' +
       '<td>' + statusBadge + '</td>' +
       '<td style="white-space:nowrap;">' + (boxesDisplay !== '–' ? '<span class="allowance-pill">' + boxesDisplay + '</span>' : '<span style="color:var(--muted);font-size:12px;">–</span>') + '</td>' +
@@ -1440,7 +1550,7 @@ function setFilterFromTile(status) {
     currentFilter = 'all';
     document.querySelectorAll('.filter-btn').forEach(function(b){b.classList.remove('active');});
     var filtered = allApps.filter(function(a){
-      if (a.translation_pending !== true && a.pregnancy_review !== true && a.diaper_formula_review !== true) return false;
+      if (a.translation_pending !== true && a.pregnancy_review !== true && a.diaper_formula_review !== true && !needsDiaperRemoval(a)) return false;
       if (myCasesOnly && (a.assigned_to || autoAssign(a)) !== myName) return false;
       return true;
     });
@@ -1483,8 +1593,17 @@ function toggleMyCases(btn) {
   filterApps();
 }
 
+// When the search looks like a phone number, compare digits only, so
+// "5072 1144", "50721144" and "+974 5072-1144" all find the same person.
+function phoneMatches(num, q) {
+  var typed = toWesternDigits(q);
+  if (!/^[\d\s+\-()]+$/.test(typed)) return false;
+  var want = typed.replace(/\D/g, '');
+  return !!want && toWesternDigits(num || '').replace(/\D/g, '').indexOf(want) !== -1;
+}
+
 function filterApps() {
-  var q = document.getElementById('search-box').value.toLowerCase();
+  var q = document.getElementById('search-box').value.toLowerCase().trim();
   var filtered = allApps.filter(function(a) {
     var status = resolveStatus(a);
     if (!q) {
@@ -1505,7 +1624,7 @@ function filterApps() {
     if (!q) return true;
     if ((a.full_name_en||a.full_name||'').toLowerCase().includes(q) ||
         (a.qid_number||'').includes(q) ||
-        (a.whatsapp||'').includes(q) ||
+        (a.whatsapp||'').includes(q) || phoneMatches(a.whatsapp, q) ||
         (a.area||'').toLowerCase().includes(q) ||
         (a.nationality||'').toLowerCase().includes(q)) return true;
     // Also match household members (e.g. a pregnant wife or a child
@@ -1514,7 +1633,7 @@ function filterApps() {
     return mems.some(function(m) {
       return (m.full_name_en||m.full_name||'').toLowerCase().includes(q) ||
              (m.qid_number||'').includes(q) ||
-             (m.whatsapp||'').includes(q);
+             (m.whatsapp||'').includes(q) || phoneMatches(m.whatsapp, q);
     });
   });
   renderTable(filtered);
@@ -1717,6 +1836,28 @@ function missingQidPhotos(app, members) {
   return out;
 }
 
+// English-name rules. For a Latin-script QID name the English name IS the QID name and can't be
+// typed over. It becomes editable only when the QID name is in Arabic script, and then only for
+// an admin who handles Arabic cases (they translate it).
+function hasArabicScript(str) { return /[\u0600-\u06FF]/.test(str || ''); }
+function englishNameLocked(app) {
+  if (!app || !app.qid_number || !app.full_name) return false; // legacy rows with no QID keep a free-text name
+  if (!hasArabicScript(app.full_name)) return true;
+  return !(Array.isArray(myLanguages) && myLanguages.indexOf('ar') !== -1);
+}
+
+// Adult (18+) household members with no phone/WhatsApp number on file. Every adult is meant to
+// have one (the application form and the member editor both require it), so this is shown as a
+// red notice at the top of the file for case handlers to chase.
+function adultsMissingPhone(members) {
+  var out = [];
+  (members || []).forEach(function(m) {
+    var age = ageInYears(m.dob);
+    if (age !== null && age >= 18 && !String(m.whatsapp || '').trim()) out.push(m.full_name_en || m.full_name || 'Household member');
+  });
+  return out;
+}
+
 function renderModal(app, members, urlMap) {
   urlMap = urlMap || {};
   var name = app.full_name_en || app.full_name || '–';
@@ -1770,6 +1911,7 @@ function renderModal(app, members, urlMap) {
   body += '<div class="stat-band-item"><div class="stat-band-lbl">Household</div><div class="stat-band-val">' + householdCount + '</div></div>';
   body += '</div>';
 
+  if (needsDiaperRemoval(app)) body += '<div class="translation-alert" style="margin:14px 20px 0;background:#fff4e0;border-color:#f0c27a;"><span>🧷 ' + diaperFlags(app).map(function(x){ return x.replace(/</g,'&lt;'); }).join('<br>🧷 ') + '</span></div>';
   if (app.diaper_formula_review) body += '<div class="translation-alert" style="margin:14px 20px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff4e0;border-color:#f0c27a;color:#7a4500;"><span>🧷 <b>Diaper / formula needs moving to the child.</b> ' + (app.diaper_formula_review_note || 'Diaper/formula is only recorded on the applicant. Add the child under the household and set it there.').replace(/</g,'&lt;') + '</span><button class="section-save-btn" style="margin:0;" onclick="markDiaperFormulaChecked(\''+app.id+'\', this)">✓ Mark diaper/formula checked</button></div>';
   if (app.pregnancy_review) body += '<div class="translation-alert" style="margin:14px 20px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff4e0;border-color:#f0c27a;color:#7a4500;"><span>🤰 <b>Pregnancy needs checking.</b> ' + (app.pregnancy_review_note || 'Pregnancy was recorded on the main applicant under the old reapply form. Check who in the household is pregnant and record it on that person.').replace(/</g,'&lt;') + '</span><button class="section-save-btn" style="margin:0;" onclick="markPregnancyChecked(\''+app.id+'\', this)">✓ Mark pregnancy checked</button></div>';
   if (app.translation_pending) body += '<div class="translation-alert" style="margin:14px 20px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><span>🌐 Submitted in Arabic — translation needs review before approving.</span><button class="section-save-btn" style="margin:0;" onclick="markTranslationReviewed(\''+app.id+'\', this)">✓ Mark translation reviewed</button></div>';
@@ -1782,6 +1924,17 @@ function renderModal(app, members, urlMap) {
       body += '<div style="font-size:13px;color:#7A271A;">' + String(mq.who).replace(/</g, '&lt;') + ' — ' + mq.sides.join(' &amp; ') + '</div>';
     });
     body += '<div style="font-size:12px;color:#7A271A;margin-top:6px;">Ask them to send the photos, then add them under Submitted documents / Edit &amp; rescan QID.</div>';
+    body += '</div>';
+  }
+
+  var noPhoneAdults = (status === 'duplicate' || status === 'archived') ? [] : adultsMissingPhone(members);
+  if (noPhoneAdults.length) {
+    body += '<div style="margin:14px 20px 0;background:#FEF3F2;border:1px solid #FDA29B;border-radius:10px;padding:12px 14px;">';
+    body += '<div style="font-weight:800;font-size:12px;color:#B42318;margin-bottom:4px;">📵 PHONE NUMBER MISSING</div>';
+    noPhoneAdults.forEach(function(n) {
+      body += '<div style="font-size:13px;color:#7A271A;">' + String(n).replace(/</g, '&lt;') + ' (adult)</div>';
+    });
+    body += '<div style="font-size:12px;color:#7A271A;margin-top:6px;">Ask the applicant for their number, then add it under Household members → Edit.</div>';
     body += '</div>';
   }
 
@@ -1878,7 +2031,13 @@ function renderModal(app, members, urlMap) {
   // ── TEMP: main-applicant QID scanner — remove this block once the spreadsheet migration is finished ──
   body += renderMainQidScanPanel(app.id);
   body += '<div class="detail-grid">';
-  body += dif('Full name (EN)','ef-full_name_en',app.full_name_en);
+  var enLocked = englishNameLocked(app);
+  var enValue = (enLocked && app.qid_number && app.full_name && !hasArabicScript(app.full_name)) ? app.full_name : app.full_name_en;
+  body += '<div class="detail-item"><div class="lbl">Full name (EN)</div><input class="edit-field" id="ef-full_name_en" value="' + (enValue || '').toString().replace(/"/g, '&quot;') + '"' +
+    (enLocked ? ' readonly style="background:#f0f4f0;color:#4a4a4a;cursor:not-allowed;"' : '') + '>' +
+    '<div style="font-size:11px;color:var(--muted);margin-top:3px;">' + (enLocked
+      ? (hasArabicScript(app.full_name) ? 'The QID name is in Arabic — only an Arabic-case admin can enter the English translation.' : 'Matches the QID name. Re-scan or re-upload the QID to change it.')
+      : 'The QID name is in Arabic — enter the English translation.') + '</div></div>';
   // "Original name" is the name as it appears on the QID document itself
   // and is deliberately NOT editable here — it should only ever change by
   // re-scanning/re-uploading the QID, never by someone free-typing over
@@ -1891,7 +2050,7 @@ function renderModal(app, members, urlMap) {
   body += '<div class="detail-item"><div class="lbl">Date of birth</div>'+sd('ef-dob',app.dob)+'</div>';
   body += '<div class="detail-item"><div class="lbl">Gender</div><select class="edit-field" id="ef-gender"><option value="male"'+(app.gender==='male'?' selected':'')+'>Male</option><option value="female"'+(app.gender==='female'?' selected':'')+'>Female</option></select></div>';
   body += dif('Nationality','ef-nationality',app.nationality);
-  body += '<div class="detail-item"><div class="lbl">WhatsApp</div><div style="display:flex;align-items:center;gap:2px;">' + sf('ef-whatsapp',app.whatsapp) + waLink(app.whatsapp) + '</div></div>';
+  body += '<div class="detail-item"><div class="lbl">WhatsApp</div><div style="display:flex;align-items:center;gap:2px;">' + sf('ef-whatsapp',app.whatsapp) + waLink(app.whatsapp, app.id) + '</div></div>';
   body += dif('Email','ef-email',app.email);
   body += '<div class="detail-item"><div class="lbl">Preferred language</div><select class="edit-field" id="ef-preferred_lang"><option value="Arabic"'+(app.preferred_lang==='Arabic'?' selected':'')+'>Arabic</option><option value="English"'+(!app.preferred_lang||app.preferred_lang==='English'?' selected':'')+'>English</option><option value="Urdu"'+(app.preferred_lang==='Urdu'?' selected':'')+'>Urdu</option><option value="Bengali"'+(app.preferred_lang==='Bengali'?' selected':'')+'>Bengali</option><option value="Hindi"'+(app.preferred_lang==='Hindi'?' selected':'')+'>Hindi</option><option value="Tagalog"'+(app.preferred_lang==='Tagalog'?' selected':'')+'>Tagalog</option><option value="Other"'+(app.preferred_lang==='Other'?' selected':'')+'>Other</option></select></div>';
   body += dif('Sponsor / employer','ef-sponsor',app.sponsor);
@@ -1923,6 +2082,14 @@ function renderModal(app, members, urlMap) {
   // QNAS map pin (read-only; refreshed automatically when the address is saved)
   body += '<div class="detail-item" style="margin-top:12px;"><div class="lbl">📌 Map pin (QNAS)</div>'
         + '<div id="pin-box-'+app.id+'">'+renderPinBox(app)+'</div></div>';
+  // District worked out from the pin (GIS Qatar districts). Area above is kept in step with this once a pin exists.
+  var escD = function(t){ return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  body += '<div class="detail-item" style="margin-top:12px;"><div class="lbl">🗺️ District (from pin)</div>'
+        + (app.district_en
+            ? '<div style="font-size:13px;font-weight:700;">' + escD(app.district_en) + (app.district_ar ? ' · ' + escD(app.district_ar) : '') + '</div>'
+              + '<div style="font-size:11px;color:var(--muted);margin-top:2px;">Area is set automatically from the map pin. Zone ' + escD(app.zone || '–') + ' can cover several districts.</div>'
+            : '<div style="font-size:12px;color:var(--muted);">No district yet — it is filled in automatically once the map pin is found.</div>')
+        + '</div>';
   body += accEnd;
 
   // ── FINANCIAL (editable) ──
@@ -1985,7 +2152,8 @@ function renderModal(app, members, urlMap) {
       body += di('Date of birth', m.dob ? (m.dob + (displayAge(m.dob) ? ' <span style="color:var(--muted);font-weight:600;">(' + displayAge(m.dob) + ')</span>' : '')) : '<span style="color:#b42318;font-weight:700;">Missing – please add</span>');
       body += di('Role',m.role||'–');
       body += di('Gender',m.gender||'–');
-      body += di('WhatsApp',(m.whatsapp||'–') + waLink(m.whatsapp));
+      var mAge = ageInYears(m.dob);
+      body += di('WhatsApp', (!String(m.whatsapp||'').trim() && mAge !== null && mAge >= 18) ? '<span style="color:#b42318;font-weight:700;">Missing – please add (adult 18+)</span>' : ((m.whatsapp||'–') + waLink(m.whatsapp, app.id)));
       body += di('Sponsor / employer',m.sponsor||'–');
       if (isChildMember(m)) {
         var sch = m.is_attending_school;
@@ -2274,13 +2442,9 @@ function scanBluePlateAdmin(appId, input) {
     if (parsed.street) document.getElementById('ef-street').value = parsed.street;
     if (parsed.building) document.getElementById('ef-building').value = parsed.building;
     if (parsed.unit) document.getElementById('ef-unit').value = parsed.unit;
-    if (parsed.zone) {
-      var areaFromZone = ZONE_AREA[parseInt(parsed.zone)];
-      if (areaFromZone) document.getElementById('ef-area').value = areaFromZone;
-    } else if (parsed.area) {
-      document.getElementById('ef-area').value = parsed.area;
-    }
-    if (statusEl) statusEl.textContent = '✓ Scanned — check the fields below, then Save address';
+    // Area is no longer pre-filled from the zone: a zone covers several districts.
+    // The district is worked out from the pin when the address is saved.
+    if (statusEl) statusEl.textContent = '✓ Scanned — check the plate fields, then Save address. The district is set from the pin.';
   }).catch(function(e) {
     console.error('Blue plate scan error:', e);
     if (statusEl) statusEl.textContent = 'Scan failed — please fill in the fields manually.';
@@ -2664,7 +2828,7 @@ function exportConfirmedCSV() {
     confirmed.forEach(function(a) {
       var name = a.full_name_en || a.full_name || '';
       var lang = LANG_NAMES[a.submission_lang] || a.submission_lang || '';
-      var boxesNeeded = Math.ceil((a.household_size || 1) / 4);
+      var boxesNeeded = boxesNeededFor(a);
       var baseFields = [name, a.whatsapp, a.area, a.nationality, lang, a.household_size, boxesNeeded];
 
       var householdMembers = membersByApp[a.id] || [];
@@ -3603,7 +3767,7 @@ function renderLiveView() {
   // hit and fixed this exact issue -- see its mapPoolRowToFamily comment).
   // Match the same 1-box-per-4-people rule used everywhere else in this
   // file (CRM dashboard tile, CSV export, sponsor-matching panel).
-  var boxesOf = function(a){ return Math.ceil((a.household_size || 1) / 4); };
+  var boxesOf = function(a){ return boxesNeededFor(a); };
   var sumBoxes = function(apps){ return apps.reduce(function(s,a){ return s + boxesOf(a); }, 0); };
   var pendingBoxes = sumBoxes(pending);
 
@@ -3718,7 +3882,7 @@ function viewLiveApp(id) {
 // tab still shows something rather than nothing.
 function loadLiveApps() {
   apiHeadersAsync().then(function(headers) {
-    return fetch(SUPABASE_URL + '/rest/v1/food_box_applications?select=id,full_name,full_name_en,area,area_en,household_size,max_boxes,sponsorship_id,reserved_until,status&status=eq.confirmed&limit=5000', { headers: headers });
+    return fetch(SUPABASE_URL + '/rest/v1/food_box_applications?select=id,full_name,full_name_en,area,area_en,household_size,boxes_needed,max_boxes,sponsorship_id,reserved_until,status&status=eq.confirmed&limit=5000', { headers: headers });
   }).then(function(r) {
     if (!r.ok) throw new Error('status ' + r.status);
     return r.json();
@@ -3770,6 +3934,9 @@ function loadMessagesView() {
     .then(function(json) {
       loadingEl.style.display = 'none';
       var msgs = json.messages || [];
+      return apiHeadersAsync().then(function(h) {
+        return fetch(SUPABASE_URL + '/rest/v1/rpc/thankyou_public_ids', { method: 'POST', headers: h, body: '{}' });
+      }).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; }).then(function(publicIds) {
       // The nav badge always reflects the pending count, regardless of which
       // sub-tab is open, so it's a reliable "needs attention" signal — refresh
       // it here on the pending load, and leave it alone on the approved load.
@@ -3797,11 +3964,13 @@ function loadMessagesView() {
           '<div style="font-size:12px;color:#888;margin-bottom:10px;">' + when + '</div>' +
           (m.message ? '<div style="background:var(--bg,#f7f7f2);border-radius:8px;padding:12px;margin-bottom:10px;font-style:italic;">' + m.message.replace(/</g, '&lt;') + '</div>' : '') +
           (m.photo_url ? '<a href="' + m.photo_url + '" target="_blank"><img src="' + m.photo_url + '" style="max-width:200px;border-radius:8px;margin-bottom:10px;display:block;"/></a>' : '') +
+          (!publicIds ? '' : '<div style="font-size:12px;margin-bottom:10px;">' + (publicIds.indexOf(m.id) > -1 ? '🌐 OK to share anonymously on website' : '🔒 Sponsor only') + '</div>') +
           (isApproved ? '<div style="font-size:12px;font-weight:700;color:var(--green);">✓ Sent to sponsor</div>' :
             ('<button class="btn-comment" style="background:var(--green);color:#fff;border:none;margin-right:8px;" onclick="moderateThankyou(\'' + m.id + '\',true)">✓ Approve &amp; send</button>' +
              '<button class="btn-comment" style="background:#fff;color:#b3261e;border:1.5px solid #b3261e;" onclick="moderateThankyou(\'' + m.id + '\',false)">✕ Reject</button>')) +
           '</div>';
       }).join('');
+      });
     }).catch(function(e) { loadingEl.style.display = 'none'; emptyEl.textContent = 'Could not load messages: ' + e.message; emptyEl.style.display = ''; });
 }
 
@@ -4072,7 +4241,7 @@ function toggleRoundSponsors(roundId) {
       var ids = x.matched_family_ids || [];
       var used = 0;
       var famHtml = ids.length ? ids.map(function(i) {
-        var f = fmap[i] || {}; var need = Math.max(1, Math.ceil((f.household_size || 1) / 4)); used += need;
+        var f = fmap[i] || {}; var need = Math.max(1, boxesNeededFor(f)); used += need;
         return '<div style="font-size:12px;padding:2px 0;">' + esc(f.full_name_en || f.full_name || 'Family') + ' · ' + esc(f.area || '–') + ' · ' + (f.household_size || 1) + ' people · ' + need + ' box' + (need === 1 ? '' : 'es') + '</div>';
       }).join('') : '<div style="font-size:12px;color:var(--muted);">Not matched yet</div>';
       totalBoxes += (x.box_count || 0); totalFams += ids.length;
@@ -4194,7 +4363,7 @@ function showMatchingReview(roundId, sponsorships, friends, profiles) {
     var ranked = pool.map(function(f){
       var wantLang = sp.preferred_family_language;
       var pl = (f.preferred_lang || '').toLowerCase(); var fLang = pl === 'arabic' ? 'ar' : pl === 'english' ? 'en' : (f.language || '');
-      return { f: f, need: Math.ceil((f.household_size || 1) / 4), areaMatch: prefs.length > 0 && prefs.indexOf(f.area) !== -1,
+      return { f: f, need: boxesNeededFor(f), areaMatch: prefs.length > 0 && prefs.indexOf(f.area) !== -1,
                langMatch: (wantLang === 'ar' || wantLang === 'en') && fLang === wantLang };
     }).sort(function(a, b){ return ((b.areaMatch ? 2 : 0) + (b.langMatch ? 1 : 0)) - ((a.areaMatch ? 2 : 0) + (a.langMatch ? 1 : 0)); });
     var picked = [], used = 0;
@@ -4291,7 +4460,7 @@ function loadMatchingFlags(retried) {
       var list = byHandler[k].map(function(x) {
         var f = x.f;
         var addr = x.noAddr ? '<span style="color:var(--red);font-weight:700;">no address details</span>' : esc([f.zone, f.street, f.building, f.unit, f.flat].filter(has).join(' / ')) + ' <span style="color:var(--orange);font-weight:700;">· no Google location</span>';
-        return '<tr style="border-top:1px solid var(--border);"><td style="padding:5px 8px;">' + esc(f.full_name_en || f.full_name) + '</td><td style="padding:5px 8px;">' + esc(f.whatsapp || '') + '</td><td style="padding:5px 8px;">' + esc(f.area || '–') + '</td><td style="padding:5px 8px;">' + addr + '</td><td style="padding:5px 8px;text-align:center;">' + Math.ceil((f.household_size || 1) / 4) + '</td><td style="padding:5px 8px;color:var(--muted);">' + (has(f.blue_plate_path) ? 'scan on file' : 'no scan (fine if address is filled in)') + '</td></tr>';
+        return '<tr style="border-top:1px solid var(--border);"><td style="padding:5px 8px;">' + esc(f.full_name_en || f.full_name) + '</td><td style="padding:5px 8px;">' + esc(f.whatsapp || '') + '</td><td style="padding:5px 8px;">' + esc(f.area || '–') + '</td><td style="padding:5px 8px;">' + addr + '</td><td style="padding:5px 8px;text-align:center;">' + boxesNeededFor(f) + '</td><td style="padding:5px 8px;color:var(--muted);">' + (has(f.blue_plate_path) ? 'scan on file' : 'no scan (fine if address is filled in)') + '</td></tr>';
       }).join('');
       return '<div style="margin-top:8px;"><div style="font-weight:800;font-size:13px;">' + esc(k) + ' — ' + byHandler[k].length + '</div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;color:var(--muted);"><th style="padding:4px 8px;">Family</th><th style="padding:4px 8px;">WhatsApp</th><th style="padding:4px 8px;">Area</th><th style="padding:4px 8px;">Address</th><th style="padding:4px 8px;">Boxes</th><th style="padding:4px 8px;">Scan</th></tr></thead><tbody>' + list + '</tbody></table></div>';
@@ -4469,12 +4638,12 @@ function renderPaymentSummary() {
 // used up by matching, or fell short.
 function getFamilyHtml(sp) {
   var linkedApps = allApps.filter(function(a){ return a.sponsorship_id === sp.id; });
-  var boxesAllocated = linkedApps.reduce(function(s, a){ return s + Math.ceil((a.household_size || 1) / 4); }, 0);
+  var boxesAllocated = linkedApps.reduce(function(s, a){ return s + boxesNeededFor(a); }, 0);
   var html = linkedApps.length
     ? linkedApps.map(function(a){
         var label = a.full_name_en || a.full_name || ('Case ' + a.id.slice(0,8));
         var areaTxt = a.area_en || a.area;
-        var boxesForThis = Math.ceil((a.household_size || 1) / 4);
+        var boxesForThis = boxesNeededFor(a);
         return '<a onclick="viewApp(\'' + a.id + '\');showView(\'cases\')" style="cursor:pointer;color:var(--green-dark);text-decoration:underline;">' +
           label + (areaTxt ? (' · ' + areaTxt) : '') + '</a>' +
           ' <span style="color:var(--muted);font-size:12px;">(' + boxesForThis + ' box' + (boxesForThis === 1 ? '' : 'es') + ')</span>';
@@ -4602,11 +4771,11 @@ function renderUnmatchedPanel() {
     wrap.innerHTML = '<div style="font-size:13px;color:var(--muted);">No confirmed families are currently waiting for a sponsor.</div>';
     return;
   }
-  var totalBoxes = unmatched.reduce(function(s, a){ return s + Math.ceil((a.household_size || 1) / 4); }, 0);
+  var totalBoxes = unmatched.reduce(function(s, a){ return s + boxesNeededFor(a); }, 0);
   var rows = unmatched.map(function(a) {
     var label = a.full_name_en || a.full_name || ('Case ' + a.id.slice(0,8));
     var areaTxt = a.area_en || a.area;
-    var boxes = Math.ceil((a.household_size || 1) / 4);
+    var boxes = boxesNeededFor(a);
     return '<a onclick="viewApp(\'' + a.id + '\');showView(\'cases\')" style="cursor:pointer;color:var(--green-dark);text-decoration:underline;">' +
       label + (areaTxt ? (' · ' + areaTxt) : '') + '</a>' +
       ' <span style="color:var(--muted);font-size:12px;">(' + boxes + ' box' + (boxes === 1 ? '' : 'es') + ')</span>';
@@ -5518,6 +5687,7 @@ function saveSection(id, fieldMap) {
     else if (val === '') val = null; // plain text fields: blank -> null, not '' (qid_number has a
                                        // UNIQUE constraint, and multiple rows with '' collide with
                                        // each other even though multiple NULLs do not)
+    if (col === 'whatsapp' && val) val = toWesternDigits(val).replace(/[\s\-()]/g, '') || null;
     payload[col] = val;
   });
   var app = allApps.find(function(a){return a.id===id;});
@@ -5695,6 +5865,23 @@ function uploadMainQidFile(appId, which, file) {
       // refresh immediately. The doc's "View" link just catches up next
       // time the modal naturally re-renders (Save, close/reopen, etc).
       if (app && currentAppId === appId && which !== 'front') renderModal(app, currentMembers, currentDocUrlMap);
+      // The front photo skips the re-render (above), so refresh just the round profile photo in
+      // place — otherwise it stays blank until the file is closed and reopened.
+      if (app && currentAppId === appId && which === 'front') {
+        var picUrl = currentDocUrlMap[res.path];
+        var picEl = document.getElementById('modal-profile-pic');
+        if (picEl && picUrl) {
+          picEl.innerHTML = '<img src="' + picUrl + '" alt="" style="' + (app.profile_crop || '') + '">';
+          if (picEl.parentNode && !picEl.parentNode.querySelector('.profile-pic-edit')) {
+            var editBtn = document.createElement('button');
+            editBtn.className = 'profile-pic-edit';
+            editBtn.setAttribute('aria-label', 'Adjust photo');
+            editBtn.textContent = '✏️';
+            editBtn.onclick = function() { openCropEditor(appId); };
+            picEl.parentNode.appendChild(editBtn);
+          }
+        }
+      }
     });
   }).catch(function(e) {
     if (zone) zone.textContent = '❌ Upload failed — tap to retry';
@@ -5740,12 +5927,14 @@ function scanMainQid(appId) {
         return fetch(SUPABASE_URL + '/rest/v1/food_box_applications?id=eq.' + appId, {
           method: 'PATCH',
           headers: Object.assign({'Prefer':'return=minimal'}, headers),
-          body: JSON.stringify({ full_name: raw.name })
+          body: JSON.stringify(hasArabicScript(raw.name) ? { full_name: raw.name } : { full_name: raw.name, full_name_en: raw.name })
         });
       }).then(function(r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         var appRow = allApps.find(function(a){ return a.id === appId; });
-        if (appRow) appRow.full_name = raw.name;
+        if (appRow) { appRow.full_name = raw.name; if (!hasArabicScript(raw.name)) appRow.full_name_en = raw.name; }
+        var enInput = document.getElementById('ef-full_name_en');
+        if (enInput && !hasArabicScript(raw.name)) enInput.value = raw.name;
         var nameDisplay = document.getElementById('original-name-display');
         if (nameDisplay) nameDisplay.textContent = raw.name;
       }).catch(function(e) {
@@ -6054,7 +6243,7 @@ function saveEditedMember(appId, memberId) {
     qid_expiry: document.getElementById(s + '-expiry').value || null,
     gender: document.getElementById(s + '-gender').value || null,
     role: role,
-    whatsapp: document.getElementById(s + '-whatsapp').value.trim() || null,
+    whatsapp: toWesternDigits(document.getElementById(s + '-whatsapp').value).replace(/[\s\-()]/g, '') || null,
     sponsor: document.getElementById(s + '-sponsor').value.trim() || null,
     diaper_size: diaperVisible ? (document.getElementById(s + '-diaper').value || null) : null,
     needs_formula: formulaVisible ? (document.getElementById(s + '-formula').value || null) : null,
@@ -6466,7 +6655,7 @@ function proceedSaveNewMember(appId, name, role) {
     qid_expiry: document.getElementById(s + '-expiry').value || null,
     gender: document.getElementById(s + '-gender').value || null,
     role: role,
-    whatsapp: document.getElementById(s + '-whatsapp').value.trim() || null,
+    whatsapp: toWesternDigits(document.getElementById(s + '-whatsapp').value).replace(/[\s\-()]/g, '') || null,
     sponsor: document.getElementById(s + '-sponsor').value.trim() || null,
     doc_type: state.docType || 'qid',
     is_attending_school: schoolVisible ? (document.getElementById(s + '-school').value || null) : null,
@@ -6487,8 +6676,26 @@ function proceedSaveNewMember(appId, name, role) {
     }).then(function(r) { return r.json(); }).then(function(res2) {
       if (!res2.ok) throw new Error(res2.error || 'Save failed');
       var memberId = res2.member_id;
+      // The admin_add_member function only inserts a fixed set of columns, so phone/WhatsApp,
+      // sponsor and the formula/pregnancy answers entered in this panel were being dropped.
+      // Save them with a follow-up update on the new member row.
+      var extraFields = {};
+      ['whatsapp', 'sponsor', 'needs_formula', 'due_date', 'baby_gender'].forEach(function(k) { if (payload[k]) extraFields[k] = payload[k]; });
+      if (payload.is_pregnant === true) extraFields.is_pregnant = true;
+      var extraSave = Object.keys(extraFields).length ? apiHeadersAsync().then(function(headers) {
+        return fetch(SUPABASE_URL + '/rest/v1/food_box_members?id=eq.' + memberId, {
+          method: 'PATCH',
+          headers: Object.assign({'Prefer':'return=representation'}, headers),
+          body: JSON.stringify(extraFields)
+        });
+      }).then(function(r) {
+        if (!r.ok) throw new Error('Member added, but saving the phone/extra details failed (' + r.status + ') — please edit the member and re-enter them.');
+        return r.json();
+      }).then(function(rows) {
+        if (!Array.isArray(rows) || rows.length === 0) throw new Error('Member added, but the phone/extra details were not saved (database permission) — please edit the member and re-enter them.');
+      }) : Promise.resolve();
       // Upload whichever documents were captured, tied to the new member id.
-      var uploadJobs = [];
+      var uploadJobs = [extraSave];
       var uploadOne = function(file, docKey) {
         if (!file) return Promise.resolve();
         return compressImageFile(file).then(function(uploadFile) {
