@@ -596,6 +596,11 @@ async function submitSponsorship(){
           showTimeoutBanner();
           return;
         }
+        // The server refuses payment if the chosen families are no longer held.
+        if(String(error.message).indexOf("FAMILIES_NOT_CONFIRMED") !== -1){
+          showTimeoutBanner();
+          return;
+        }
         // Don't block the success screen on this — the sponsor may have
         // already transferred money, and an error page at that point would
         // be worse than a quiet DB gap. But this must never be silent: a
