@@ -338,7 +338,7 @@ body.lang-ar .alt-contact-actions{text-align:left}
     <div id="gate-card"></div>
     <div id="active-card"></div>
     <button class="act-btn" onclick="showFamilies()" data-en="View my deliveries →" data-ar="عرض توصيلاتي ←">View my deliveries →</button>
-    <button class="out-btn" onclick="anotherTrip()" data-en="+ Sign up for another trip" data-ar="+ سجّل لرحلة أخرى">+ Sign up for another trip</button>
+    <button class="out-btn" id="add-load-btn" onclick="anotherTrip()" data-en="+ Sign up for another trip" data-ar="+ سجّل لرحلة أخرى">+ Sign up for another trip</button>
     <div style="height:16px"></div>
   </div>
 
@@ -389,6 +389,7 @@ body.lang-ar .alt-contact-actions{text-align:left}
         <input type="checkbox" id="cap-save" checked style="width:16px;height:16px"> <span data-en="Save this as my new capacity" data-ar="احفظها كسعتي الجديدة">Save this as my new capacity</span>
       </label>
     </div>
+    <div id="slot-picker"></div>
     <button class="cta" id="areas-continue-btn" onclick="continueToAlloc()" style="margin-top:16px" data-en="Find my friends →" data-ar="ابحث عن أصدقائي ←">Find my friends →</button>
   </div>
 
@@ -1209,14 +1210,63 @@ function capRemindText(dp){
 }
 var ACT_LOADS=[],ALL_LOADS=[],SEL_LOAD=null;
 function selectLoad(id){SEL_LOAD=id;loadTrips();}
+
+// ---- Collection slots and extra loads ----
+var COPT=null,PICK_SLOT="standard",NEWLOAD=false;
+function L2(en,ar){return LANG==="ar"?ar:en;}
+async function loadCollectOptions(){
+  try{var r=await sb.rpc("driver_collect_options");if(!r.error)COPT=r.data;}catch(e){}
+  var b=document.getElementById("add-load-btn");
+  if(b&&COPT){
+    var left=COPT.max_loads-COPT.loads_used;
+    b.style.display=left>0?"":"none";
+    b.textContent=L2("+ Add another load ("+left+" left)","+ أضف حمولة أخرى (المتبقي "+left+")");
+  }
+}
+function dayName(d){return new Date(d+"T00:00:00").toLocaleDateString(LANG==="ar"?"ar-QA":"en-GB",{weekday:"long",day:"numeric",month:"long"});}
+function slotTime(trip){return !COPT?"":(trip.pickup_slot==="self_collect"?COPT.self_time:COPT.time)||"";}
+function renderSlotPicker(){
+  var el=document.getElementById("slot-picker");if(!el)return;
+  if(!COPT||!COPT.experienced||!COPT.self_date){PICK_SLOT="standard";el.innerHTML="";return;}
+  var opt=function(v,date,time,note){return '<label style="display:flex;gap:10px;padding:12px;border-radius:12px;border:2px solid '+(PICK_SLOT===v?"#1D7A47":"#ddd")+';margin-top:8px"><input type="radio" name="slot" '+(PICK_SLOT===v?"checked":"")+' onchange="PICK_SLOT=\''+v+'\';renderSlotPicker()"><span style="font-size:13px;line-height:1.5;color:#222"><b>'+dayName(date)+' · '+time+'</b><br>'+note+'</span></label>';};
+  el.innerHTML='<div class="trip-card" style="margin:0 16px 12px"><div style="font-weight:800;font-size:15px">'+L2("When will you collect this load?","متى ستستلم هذه الحمولة؟")+'</div>'
+    +opt("standard",COPT.date,COPT.time,L2("The team helps with calling and loading.","الفريق يساعد في الاتصال والتحميل."))
+    +opt("self_collect",COPT.self_date,COPT.self_time,L2("Self-collection. No help with calling or loading.","استلام ذاتي. لا توجد مساعدة في الاتصال أو التحميل."))
+    +(PICK_SLOT==="self_collect"?'<label style="display:flex;gap:10px;margin-top:10px;font-size:13px;font-weight:700;color:#222"><input type="checkbox" id="self-ack">'+L2("I will call my own families and load my own car.","سأتصل بالعائلات وأحمّل سيارتي بنفسي.")+'</label>':'')+'</div>';
+}
+async function renderSelfCard(el){
+  var st=null;try{var r=await sb.rpc("dist_driver_status",{p_trip:AT.id});if(!r.error)st=r.data;}catch(e){}
+  if(st&&st.departed_at){el.innerHTML='<div class="trip-card" style="margin:0 16px 12px;font-weight:800">'+L2("✅ Load collected. Have a great delivery!","✅ تم استلام الحمولة. رحلة موفقة!")+'</div>';return;}
+  var r2=await sb.from("trip_assignments").select("id,food_box_applications(full_name_en,full_name)").eq("trip_id",AT.id).eq("status","pending");
+  var rows=(r2.data||[]).map(function(a){var f=a.food_box_applications||{};return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:13px"><span>'+String(f.full_name_en||f.full_name||"").replace(/</g,"&lt;")+'</span><button class="tb-out" style="flex:none;padding:6px 10px;font-size:12px" onclick="leaveBox(\''+a.id+'\')">'+L2("Leave box","اترك الصندوق")+'</button></div>';}).join("");
+  el.innerHTML='<div class="trip-card" style="margin:0 16px 12px"><div style="font-weight:800;font-size:15px;margin-bottom:4px">'+L2("Self-collection","استلام ذاتي")+'</div><div style="font-size:13px;line-height:1.5;color:var(--muted)">'+L2("Call your families first. If you can\'t reach one, leave their box at the collection point and tap Leave box.","اتصل بالعائلات أولاً. إذا تعذر الوصول إلى إحداها، اترك صندوقها في نقطة الاستلام واضغط اترك الصندوق.")+'</div>'+rows+'<button class="act-btn" style="margin-top:10px" onclick="markCollected()">'+L2("I\'ve collected this load","استلمت هذه الحمولة")+'</button></div>';
+}
+async function leaveBox(id){
+  var why=prompt(L2("Why are you leaving this box?","لماذا تترك هذا الصندوق؟"),L2("No reply","لا يوجد رد"));
+  if(!why)return;
+  var r=await sb.rpc("driver_leave_box",{p_assignment:id,p_reason:why});
+  if(r.error){alert(r.error.message);return;}
+  loadTrips();
+}
+async function markCollected(){
+  if(!confirm(L2("Have you loaded this load into your car?","هل حمّلت هذه الحمولة في سيارتك؟")))return;
+  var r=await sb.rpc("driver_collected",{p_trip:AT.id});
+  if(r.error){alert(r.error.message);return;}
+  renderGateCard();
+}
 async function loadTrips(){
   var r=await sb.from("distribution_trips").select("*").eq("distributor_id",DP.id).order("created_at",{ascending:false});
   if(r.error)throw new Error(t("could_not_load_trips_prefix")+r.error.message);
   var trips=r.data||[];
   var act=trips.filter(function(t){return t.status==="confirmed"||t.status==="in_progress";});
   var maxD=act.reduce(function(m,t){return (t.trip_date||"")>m?(t.trip_date||""):m;},"");
-  ACT_LOADS=act.filter(function(t){return (t.trip_date||"")===maxD;}).sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at);});
-  ALL_LOADS=trips.filter(function(t){return t.status!=="cancelled"&&(t.trip_date||"")===maxD;}).sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at);});
+  // Loads of one distribution can fall on two days (Friday and self-collection Saturday).
+  var latest=act.filter(function(t){return t.trip_date===maxD;})[0]||{};
+  var same=function(t){return (latest.round_id&&t.round_id===latest.round_id)||(t.trip_date||"")===maxD;};
+  var order=function(a,b){return String(a.trip_date).localeCompare(String(b.trip_date))||new Date(a.created_at)-new Date(b.created_at);};
+  ACT_LOADS=act.filter(same).sort(order);
+  ALL_LOADS=trips.filter(function(t){return t.status!=="cancelled"&&same(t);}).sort(order);
+  await loadCollectOptions();
   AT=ACT_LOADS.find(function(t){return t.id===SEL_LOAD;})||ACT_LOADS[0];
   var past=trips.filter(function(t){return t.status==="completed";});
   if(AT){renderActiveTrip(AT);teamRefresh();document.getElementById("pnl-active").style.display="block";document.getElementById("pnl-none").style.display="none";}
@@ -1253,12 +1303,15 @@ function renderActiveTrip(trip){
   if(ALL_LOADS.length>1){
     sw='<div style="display:flex;gap:8px;margin:0 16px 10px;flex-wrap:wrap">'+ACT_LOADS.map(function(x){
       var n=ALL_LOADS.findIndex(function(y){return y.id===x.id;})+1,on=x.id===trip.id;
-      return '<button onclick="selectLoad(\''+x.id+'\')" style="flex:1;min-width:120px;border:2px solid '+(on?'#1f5a2e':'rgba(255,255,255,.6)')+';background:'+(on?'#1f5a2e':'#fff')+';color:'+(on?'#fff':'#1f5a2e')+';border-radius:14px;padding:10px;font-weight:800;font-size:14px">'+(LANG==="ar"?"الرحلة ":"Trip ")+n+' · '+x.boxes_count+(LANG==="ar"?" توصيلة":(x.boxes_count===1?" stop":" stops"))+'</button>';
+      var day=new Date(x.trip_date+"T00:00:00").toLocaleDateString(LANG==="ar"?"ar-QA":"en-GB",{weekday:"short"});
+      return '<button onclick="selectLoad(\''+x.id+'\')" style="flex:1;min-width:120px;border:2px solid '+(on?'#1f5a2e':'rgba(255,255,255,.6)')+';background:'+(on?'#1f5a2e':'#fff')+';color:'+(on?'#fff':'#1f5a2e')+';border-radius:14px;padding:10px;font-weight:800;font-size:14px">'+(LANG==="ar"?"الرحلة ":"Load ")+n+' · '+day+' · '+x.boxes_count+(LANG==="ar"?" توصيلة":(x.boxes_count===1?" stop":" stops"))+'</button>';
     }).join("")+'</div>';
   }
   document.getElementById("active-card").innerHTML=sw+
     '<div class="trip-card"><div class="trip-head"><span class="trip-ref">'+(ALL_LOADS.length>1?(LANG==="ar"?"الرحلة ":"TRIP ")+loadNo+(LANG==="ar"?" من ":" OF ")+ALL_LOADS.length:'TRIP-'+trip.id.slice(0,6).toUpperCase())+'</span><span class="badge badge-ok">'+t("badge_confirmed")+'</span></div>'+
     '<div class="tr"><span class="tr-l">'+t("label_distribution_date")+'</span><span class="tr-v">'+date+'</span></div>'+
+    '<div class="tr"><span class="tr-l">'+L2("Collection","وقت الاستلام")+'</span><span class="tr-v">'+slotTime(trip)+(trip.pickup_slot==="self_collect"?L2(" · self-collection"," · استلام ذاتي"):"")+'</span></div>'+
+    (trip.pickup_slot!=="self_collect"&&ALL_LOADS.length>1?'<div style="font-size:12.5px;font-weight:700;margin:4px 0 8px">'+L2("Please collect all your Friday loads within this time.","يرجى استلام جميع حمولات يوم الجمعة خلال هذا الوقت.")+'</div>':'')+
     '<div class="tr"><span class="tr-l">'+t("label_deliveries")+'</span><span class="tr-v">'+trip.boxes_count+t("unit_locations")+'</span></div>'+
     '<div class="tr"><span class="tr-l">'+t("label_vehicle")+'</span><span class="tr-v">'+DP.car_make+' '+DP.car_model+'</span></div></div>';
 }
@@ -1443,6 +1496,7 @@ function teamRefresh(){
 async function renderGateCard(){
   var el=document.getElementById("gate-card");if(!el)return;
   if(!AT||String(AT.trip_date).slice(0,10)!==qatarToday()){el.innerHTML="";return;}
+  if(AT.pickup_slot==="self_collect")return renderSelfCard(el);
   var ar=LANG==="ar",st=null;
   try{var r=await sb.rpc("dist_driver_status",{p_trip:AT.id});if(!r.error)st=r.data;}catch(e){}
   var head,body,btn="";
@@ -2257,6 +2311,7 @@ async function completeTrip(){
 }
 
 function anotherTrip(){
+  NEWLOAD=true;PICK_SLOT="standard";
   document.getElementById("pnl-none").style.display="none";
   document.getElementById("pnl-active").style.display="none";
   showAreasStep();
@@ -2333,6 +2388,7 @@ function showAreasStep(){
   document.getElementById("pnl-alloc").style.display="none";
   document.getElementById("pnl-areas").style.display="block";
   EXPAND_AREAS=false;
+  loadCollectOptions().then(renderSlotPicker);
   if(!SELAREAS.length)SELAREAS=((DP&&DP.location_preferences)||[]).slice();
   // Start the trip capacity at what's actually free — boxes this driver
   // already committed to their own boot (self-delivery sponsorship) for
@@ -2497,6 +2553,8 @@ function stopHoldCountdown(){
 }
 
 async function continueToAlloc(){
+  var ack=document.getElementById("self-ack");
+  if(PICK_SLOT==="self_collect"&&ack&&!ack.checked){alert(L2("Please tick the box to confirm you will call your families and load your own car.","يرجى تأكيد أنك ستتصل بالعائلات وتحمّل سيارتك بنفسك."));return;}
   document.getElementById("pnl-areas").style.display="none";
   document.getElementById("pnl-alloc").style.display="block";
   if(document.getElementById("cap-save").checked && DP && TRIPCAP!==DP.boxes_capacity){
@@ -2652,7 +2710,7 @@ async function confirmAlloc(){
   var btn=document.getElementById("confirm-btn");
   btn.disabled=true;btn.textContent=t("confirming");
   try{
-    var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"confirm_driver_trip",driver_email:CU.email,family_ids:fams.map(function(f){return f.id;}),areas:SELAREAS})});
+    var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"confirm_driver_trip",driver_email:CU.email,family_ids:fams.map(function(f){return f.id;}),areas:SELAREAS,pickup_slot:PICK_SLOT,new_load:NEWLOAD})});
     var d=await r.json();
     if(d.error){
       // Every single one was taken by another driver in the meantime
@@ -2670,9 +2728,10 @@ async function confirmAlloc(){
       return;
     }
     stopHoldCountdown();
+    NEWLOAD=false;SEL_LOAD=d.trip_id;
     var lostCount=(d.lost_ids||[]).length;
     AT={id:d.trip_id,boxes_count:d.boxes,status:"confirmed",trip_date:d.trip_date};
-    renderActiveTrip(AT);
+    await loadTrips();
     document.getElementById("pnl-alloc").style.display="none";
     document.getElementById("pnl-active").style.display="block";
     if(lostCount>0){
