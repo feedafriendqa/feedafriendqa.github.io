@@ -1544,7 +1544,6 @@ function renderHeroTotals(rows){
     
     totalDiapers+=diaperCount;
     var milkCount=members.filter(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());}).length;
-    if(milkCount===0&&app.formula&&app.formula!=="Not needed")milkCount=1;
     totalMilk+=milkCount;
   });
   var parts=['📦 '+totalBoxes+(totalBoxes===1?t("box_singular"):t("box_plural"))];
@@ -1860,20 +1859,19 @@ function renderFamCard(row,num){
   // pull every non-empty diaper size across the members, and treat formula
   // as needed if ANY member's needs_formula reads truthy. Values in the
   // data are inconsistently free-text ("true"/"false"/"yes"/"no"), so this
-  // checks loosely rather than for one exact string. Formula falls back
-  // to the application-level field; diaper sizes come from members only.
+  // checks loosely rather than for one exact string. Diaper sizes and
+  // formula come from members only.
   var members=app.food_box_members||[];
   var diaperSizes=members.map(function(m){return (m.diaper_size||"").trim();}).filter(function(v){return v&&v!=="Not needed";});
   
-  diaperSizes=diaperSizes.filter(function(v,i,arr){return arr.indexOf(v)===i;}); // de-dupe (twins, same size)
-  var needsFormula=members.some(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());})
-    ||(app.formula&&app.formula!=="Not needed");
+  // One badge per child, so twins show twice.
+  var formulaCount=members.filter(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());}).length;
   var diaperIcon='💩';
   var tags="";
   diaperSizes.forEach(function(size){
     tags+='<span class="need-badge diaper"><span class="need-ic">'+diaperIcon+'</span>'+(t("diaper_size_prefix")||"Size ")+size+'</span>';
   });
-  if(needsFormula)tags+='<span class="need-badge formula"><span class="need-ic">🍼</span>'+(t("yes")||"Yes")+'</span>';
+  for(var f=0;f<formulaCount;f++)tags+='<span class="need-badge formula"><span class="need-ic">🍼</span>'+(t("yes")||"Yes")+'</span>';
   var notesVal=app.driver_notes?app.driver_notes.replace(/</g,"&lt;"):"";
   var isOwn=!!OWNFAMS[row.application_id];
   return '<div class="fam-card'+(isOwn?" fam-own":"")+'" id="fc-'+row.id+'" data-boxes="'+boxCount+'">'
