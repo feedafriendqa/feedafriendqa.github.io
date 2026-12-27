@@ -20,6 +20,12 @@
 
   // ───────────────────────── dictionary ─────────────────────────
   var DICT = {
+    // certificates
+    "My certificates": "شهاداتي",
+    "Certificates you earn will appear here.": "الشهادات التي تحصل عليها ستظهر هنا.",
+    "Download PDF": "تحميل PDF",
+    "Preparing…": "جارٍ التحضير…",
+    "Couldn't download the certificate. Try again.": "تعذّر تحميل الشهادة. حاول مرة أخرى.",
     // chrome / auth
     "Volunteer Portal": "بوابة المتطوعين",
     "feedafriend.org · Volunteer Portal": "feedafriend.org · بوابة المتطوعين",
@@ -292,6 +298,9 @@
     "Vietnamese": "فيتنامي", "Welsh": "ويلزي", "Yemeni": "يمني", "Zambian": "زامبي", "Zimbabwean": "زيمبابوي"
   };
 
+  var MONTHS = { January: "يناير", February: "فبراير", March: "مارس", April: "أبريل", May: "مايو", June: "يونيو",
+    July: "يوليو", August: "أغسطس", September: "سبتمبر", October: "أكتوبر", November: "نوفمبر", December: "ديسمبر" };
+
   // ───────────────────────── state ─────────────────────────
   function readStored() {
     try {
@@ -320,6 +329,8 @@
   function translateCore(core) {
     if (DICT.hasOwnProperty(core)) return DICT[core];
     var m;
+    if ((m = /^(\d+) volunteer hours$/.exec(core))) return m[1] + " ساعة تطوع";
+    if ((m = /^(January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})$/.exec(core))) return MONTHS[m[1]] + " " + m[2];
     if ((m = /^Error: ([\s\S]+)$/.exec(core))) return "خطأ: " + translateCore(m[1]);
     // "phone number, nationality and languages spoken"
     if (/^(?:phone number|nationality|languages spoken|preferred language)(?:(?:, | and )(?:phone number|nationality|languages spoken|preferred language))*\.?$/.test(core)) {

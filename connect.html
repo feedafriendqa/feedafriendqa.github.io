@@ -1105,6 +1105,7 @@
       const isAr = () => document.documentElement.getAttribute('lang') === 'ar';
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const monthYear = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '';
+      const shownDate = d => d && isAr() ? new Date(d + 'T12:00:00').toLocaleDateString('ar-u-nu-arab', { month: 'long', year: 'numeric' }) : monthYear(d);
 
       let items = [];
       try {
@@ -1143,7 +1144,7 @@
       list.innerHTML = items.map((it, i) => (
         '<div class="cert-card"><div class="cert-ico" aria-hidden="true">' + it.icon + '</div>' +
         '<div class="cert-txt"><div class="cert-title" data-en="' + esc(it.titleEn) + '" data-ar="' + esc(it.titleAr) + '">' + esc(isAr() ? it.titleAr : it.titleEn) + '</div>' +
-        '<div class="cert-sub">' + esc(monthYear(it.when)) + '</div></div>' +
+        '<div class="cert-sub" data-en="' + esc(monthYear(it.when)) + '" data-ar="' + esc(it.when ? new Date(it.when + 'T12:00:00').toLocaleDateString('ar-u-nu-arab', { month: 'long', year: 'numeric' }) : '') + '">' + esc(shownDate(it.when)) + '</div></div>' +
         '<button type="button" class="cert-btn" data-i="' + i + '" data-en="Download PDF" data-ar="تحميل PDF">' + (isAr() ? 'تحميل PDF' : 'Download PDF') + '</button></div>'
       )).join('');
 
