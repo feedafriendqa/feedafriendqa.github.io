@@ -1494,7 +1494,7 @@ async function showFamilies(){
   listEl.innerHTML='<div class="loading"><div class="spin"></div></div>';
   var dvEl=document.getElementById("fams-delivered");if(dvEl)dvEl.innerHTML="";
   var r=await sb.from("trip_assignments")
-    .select("*,food_box_applications(full_name_en,full_name,whatsapp,zone,street,building,unit,area,diaper_size,formula,household_size,nationality,submission_lang,driver_notes,qid_number,lat,lng,food_box_members(diaper_size,needs_formula))")
+    .select("*,food_box_applications(full_name_en,full_name,whatsapp,zone,street,building,unit,area,diaper_size,formula,household_size,nationality,submission_lang,driver_notes,qid_number,lat,lng,food_box_members(diaper_size,needs_formula,dob,diaper_exception))")
     .eq("trip_id",AT.id).neq("status","cancelled");
   // r.data can come back [] either because the trip genuinely has no rows,
   // or because RLS quietly filtered everything out (Postgres returns an
@@ -1529,6 +1529,21 @@ async function showFamilies(){
 // across the whole trip, and how many of those stops need diapers / milk.
 // Uses the same per-member data (and the same loose truthy matching for
 // formula) as the badges on each family card, so the two always agree.
+// Same rule as the distribution labels: one diaper request per family, for the
+// youngest child under 4 (both if twins), plus approved exceptions.
+function diaperSizesFor(members){
+  var ref=AT&&AT.trip_date?new Date(String(AT.trip_date).slice(0,10)+"T00:00:00"):new Date();
+  var has=members.filter(function(m){var v=(m.diaper_size||"").trim();return v&&v!=="Not needed";});
+  var under4=has.filter(function(m){
+    if(m.diaper_exception||!m.dob)return false;
+    var d=new Date(m.dob+"T00:00:00");
+    return new Date(d.getFullYear()+4,d.getMonth(),d.getDate())>ref;
+  });
+  var youngest=under4.reduce(function(y,m){return m.dob>y?m.dob:y;},"");
+  return has.filter(function(m){return m.diaper_exception||(under4.indexOf(m)!==-1&&m.dob===youngest);})
+    .map(function(m){return m.diaper_size.trim();});
+}
+
 function renderHeroTotals(rows){
   var el=document.getElementById("hero-totals");
   if(!el)return;
@@ -1540,7 +1555,7 @@ function renderHeroTotals(rows){
     var members=app.food_box_members||[];
     // Count per-child, not per-family — a family with twins in diapers
     // should add 2 to the total, not 1.
-    var diaperCount=members.filter(function(m){var v=(m.diaper_size||"").trim();return v&&v!=="Not needed";}).length;
+    var diaperCount=diaperSizesFor(members).length;
     
     totalDiapers+=diaperCount;
     var milkCount=members.filter(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());}).length;
@@ -1862,7 +1877,7 @@ function renderFamCard(row,num){
   // checks loosely rather than for one exact string. Diaper sizes and
   // formula come from members only.
   var members=app.food_box_members||[];
-  var diaperSizes=members.map(function(m){return (m.diaper_size||"").trim();}).filter(function(v){return v&&v!=="Not needed";});
+  var diaperSizes=diaperSizesFor(members);
   
   // One badge per child, so twins show twice.
   var formulaCount=members.filter(function(m){return /^(true|yes)$/i.test((m.needs_formula||"").trim());}).length;
