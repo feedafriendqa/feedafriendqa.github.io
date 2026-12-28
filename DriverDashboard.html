@@ -2731,6 +2731,8 @@ function removeAllocFam(id){
   rematchRemoved();
 }
 
+// Every friend swapped out stays out, so ✕ keeps bringing up new suggestions.
+var SKIPPED=[];
 async function rematchRemoved(){
   renderAlloc();
   if(!REMOVED.length)return;
@@ -2740,9 +2742,14 @@ async function rematchRemoved(){
   if(remainingCap<=0){REMOVED=[];return;}
   document.getElementById("alloc-areas").textContent=t("matching_replacement");
   try{
-    var excludeIds=Object.keys(KEPT).concat(REMOVED);
-    var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_driver_boxes",driver_email:CU.email,areas:SELAREAS,exclude_ids:excludeIds,capacity_override:remainingCap})});
-    var d=await r.json();
+    REMOVED.forEach(function(id){if(SKIPPED.indexOf(id)<0)SKIPPED.push(id);});
+    var fetchMore=async function(skip){
+      var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_driver_boxes",driver_email:CU.email,areas:SELAREAS,exclude_ids:getReleasedIds().concat(Object.keys(KEPT),skip),capacity_override:remainingCap})});
+      return await r.json();
+    };
+    var d=await fetchMore(SKIPPED);
+    // Seen everyone that fits: start the list over, leaving out only the ones just removed.
+    if(!(d.families||[]).length&&SKIPPED.length>REMOVED.length){SKIPPED=REMOVED.slice();d=await fetchMore(SKIPPED);}
     (d.families||[]).forEach(function(f){KEPT[f.id]=f;});
   }catch(e){ /* keep whatever's already kept — leave the rest of this trip intact */ }
   REMOVED=[];
