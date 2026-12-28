@@ -609,7 +609,7 @@ var SB="https://xbxagukdvgyaoqvbqoic.supabase.co",KEY="eyJhbGciOiJIUzI1NiIsInR5c
 // this lock.)
 function noOpLock(name,acquireTimeout,fn){return fn();}
 var sb=window.supabase?window.supabase.createClient(SB,KEY,{auth:{lock:noOpLock}}):null;
-var CU=null,DP=null,AT=null,ALLOC=null,ALLOC_META=null,SELAREAS=[],KEPT={},REMOVED=[],TRIPCAP=null,ALL_AREAS=[],AVAILABILITY={},DESELECTED={},HOLD_TIMER=null,EXPAND_AREAS=false,CURRENT_FAMS=[],DELIVERED_COUNT=0,PHOTO_DATA={},SELFBOXES=0;
+var CU=null,DP=null,AT=null,ALLOC=null,ALLOC_META=null,SELAREAS=[],KEPT={},REMOVED=[],TRIPCAP=null,ALL_AREAS=[],AVAILABILITY={},DESELECTED={},HOLD_TIMER=null,EXPAND_AREAS=false,CURRENT_FAMS=[],DELIVERED_COUNT=0,COUNTS_OK=false,PHOTO_DATA={},SELFBOXES=0;
 // Set true only inside an actual driver-requested sign-out (the "Sign out"
 // button, or the manual "taking too long" reset) so onAuthStateChange can
 // tell that apart from a SPURIOUS "SIGNED_OUT" event — which supabase-js
@@ -2420,17 +2420,38 @@ function adjCap(delta){
 // didn't originally register for, for this trip (or permanently, if they
 // tick "save"), instead of relying only on the silent system-wide fallback.
 async function loadAllAreas(){
+  var rows=[];
   try{
-    var locRes=await sb.from("distribution_locations").select("name").eq("active",true).order("sort_order");
-    ALL_AREAS=(locRes.data||[]).map(function(r){return r.name;});
+    var locRes=await sb.from("distribution_locations").select("name,legacy,parent_legacy").eq("active",true).order("sort_order");
+    rows=locRes.data||[];
+    ALL_AREAS=rows.map(function(r){return r.name;});
   }catch(e){ ALL_AREAS=((DP&&DP.location_preferences)||[]).slice(); }
+  COUNTS_OK=false;
   try{
     var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_available_areas"})});
     var d=await r.json();
     AVAILABILITY={};
     (d.areas||[]).forEach(function(a){AVAILABILITY[a.area]=a.count;});
+    COUNTS_OK=!!d.areas;
   }catch(e){ AVAILABILITY={}; }
+  if(COUNTS_OK)hideOldAreaNames(rows);
   buildTripAreaGrid();
+}
+
+// An old general name ("Al Waab") that has since been split into districts
+// ("Al Waab (Zone 55)") is hidden unless families are still waiting under it,
+// so drivers don't see the same area twice. A saved choice of the old name
+// is carried over to its districts.
+function hideOldAreaNames(rows){
+  rows.forEach(function(row){
+    if(!row.legacy||AVAILABILITY[row.name])return;
+    var kids=rows.filter(function(k){return k.parent_legacy===row.name;}).map(function(k){return k.name;});
+    if(!kids.length)return;
+    ALL_AREAS=ALL_AREAS.filter(function(a){return a!==row.name;});
+    if(SELAREAS.indexOf(row.name)===-1)return;
+    SELAREAS=SELAREAS.filter(function(a){return a!==row.name;});
+    if(!kids.some(function(k){return SELAREAS.indexOf(k)!==-1;}))SELAREAS=SELAREAS.concat(kids);
+  });
 }
 
 function buildTripAreaGrid(){
@@ -2474,7 +2495,7 @@ function renderTripAreaGrid(list,isSearch){
   }
   document.getElementById("trip-agrid").innerHTML=visible.map(function(a){
     var cnt=AVAILABILITY[a];
-    var label=a+(cnt?" ("+cnt+")":"");
+    var label=a+(COUNTS_OK?" ("+(cnt||0)+")":"");
     return '<div class="chip'+(SELAREAS.indexOf(a)!==-1?" on":"")+'" onclick="togTripArea(this,\''+a.replace(/'/g,"\\'")+'\')">'+label+'</div>';
   }).join("")||'<div style="font-size:12px;color:var(--muted-2);font-weight:600;padding:8px 0">'+t("no_areas_match")+'</div>';
   var moreEl=document.getElementById("area-show-more");

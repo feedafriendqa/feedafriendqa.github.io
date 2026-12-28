@@ -545,9 +545,9 @@ var CARS=[{id:"yaris",make:"Toyota",model:"Yaris",icon:"🚗",bootL:286,backL:25
 // — these two lists drifting apart silently breaks driver-family matching.
 var AREAS=["Abu Hamour","Ain Khaled","Al Sadd","Al Waab","Bin Mahmoud","Duhail","Dukhan","Industrial Area","Lusail","Madinat Khalifa North","Madinat Khalifa South","Mesaieed","Nuaija","Old Airport","Rawdat Al Khail","Shahaniya","Umm Ghuwailina"];
 function loadAreas(){
-  return fetch(SB+"/rest/v1/distribution_locations?select=name&active=eq.true&order=sort_order.asc",{headers:{apikey:KEY,Authorization:"Bearer "+KEY}})
+  return fetch(SB+"/rest/v1/distribution_locations?select=name,legacy,parent_legacy&active=eq.true&order=sort_order.asc",{headers:{apikey:KEY,Authorization:"Bearer "+KEY}})
     .then(function(r){return r.json();})
-    .then(function(rows){ if(Array.isArray(rows)&&rows.length) AREAS=rows.map(function(x){return x.name;}); })
+    .then(function(rows){ if(Array.isArray(rows)&&rows.length) AREAS=rows.filter(function(x){return !(x.legacy&&rows.some(function(k){return k.parent_legacy===x.name;}));}).map(function(x){return x.name;}); })
     .catch(function(){ /* network hiccup — keep the fallback list above */ });
 }
 var AREAS_LOADED=loadAreas();
