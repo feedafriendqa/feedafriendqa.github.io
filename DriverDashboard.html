@@ -245,6 +245,10 @@ body.lang-ar .menu-pop .so-btn{text-align:right}
 .alloc-card{background:#fff;border-radius:18px;margin:0 16px;padding:22px 22px 20px;text-align:center;box-shadow:0 2px 6px rgba(10,46,30,.08),0 12px 30px rgba(10,46,30,.14)}
 .al-lbl{font-size:10px;color:var(--muted-2);font-weight:800;text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
 .al-big{font-family:"League Spartan",sans-serif;font-size:52px;font-weight:900;color:var(--forest);line-height:1;letter-spacing:-2px}
+.al-pair{display:flex}
+.al-pair>div{flex:1}
+.al-pair>div+div{border-inline-start:1px solid rgba(10,46,30,.12)}
+.al-pair .al-lbl{margin:8px 0 0}
 .al-sub{font-size:12px;color:var(--muted);font-weight:500;margin-top:6px;line-height:1.5}
 .alloc-fam{background:#fff;border-radius:14px;margin:8px 16px 0;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04);position:relative}
 .af-area{font-family:"League Spartan",sans-serif;font-size:12px;font-weight:900;color:var(--forest);margin-bottom:3px}
@@ -398,8 +402,10 @@ body.lang-ar .alt-contact-actions{text-align:left}
     <div class="back-row"><button class="back-btn" onclick="backToAreas()" data-en="← Back" data-ar="→ رجوع">← Back</button></div>
     <div class="dash-hero"><img class="login-logo" alt="Feed a Friend"><div class="login-title" data-en="Your allocation" data-ar="توزيعك">Your allocation</div><div class="login-sub" data-en="Tap a card to leave someone out, or shuffle" data-ar="اضغط على بطاقة لاستبعادها، أو أعد الخلط">Tap a card to leave someone out, or shuffle</div></div>
     <div class="alloc-card">
-      <div class="al-lbl" data-en="Friends to deliver to" data-ar="أصدقاء للتوصيل إليهم">Friends to deliver to</div>
-      <div class="al-big" id="alloc-n">…</div>
+      <div class="al-pair">
+        <div><div class="al-big" id="alloc-n">…</div><div class="al-lbl" data-en="Friends" data-ar="أصدقاء">Friends</div></div>
+        <div><div class="al-big" id="alloc-boxes">…</div><div class="al-lbl" data-en="Boxes" data-ar="صناديق">Boxes</div></div>
+      </div>
       <div class="al-sub" id="alloc-areas" data-en="Searching your areas…" data-ar="جارٍ البحث في مناطقك…">Searching your areas…</div>
     </div>
     <div id="hold-timer" style="display:none;text-align:center;font-size:12px;font-weight:700;color:#fff;padding:10px 20px 0"><span data-en="Reserved for you — confirm within" data-ar="محجوز لك — أكّد خلال">Reserved for you — confirm within</span> <span id="hold-mins">10:00</span></div>
@@ -2607,7 +2613,7 @@ function backToAreas(){
 // ── ALLOCATION (full reshuffle) ──────────────────────────────────────────
 async function loadAlloc(){
   KEPT={};REMOVED=[];DESELECTED={};ALLOC_META=null;
-  document.getElementById("alloc-n").textContent="…";
+  document.getElementById("alloc-n").textContent="…";document.getElementById("alloc-boxes").textContent="…";
   document.getElementById("alloc-areas").textContent=t("searching_your_areas");
   document.getElementById("alloc-list").innerHTML='<div class="loading" style="padding:20px"><div class="spin"></div></div>';
   document.getElementById("confirm-btn").disabled=false;document.getElementById("confirm-btn").textContent=t("confirm_these");
@@ -2627,11 +2633,11 @@ function renderAlloc(){
   var fams=Object.values(KEPT);
   var boxesUsed=fams.reduce(function(s,f){return s+(f.boxes_needed||1);},0);
   document.getElementById("alloc-n").textContent=fams.length;
+  document.getElementById("alloc-boxes").textContent=boxesUsed;
   var areas=[...new Set(fams.map(function(f){return f.area||"?";}))];
-  var capTxt=ALLOC_META&&ALLOC_META.driver_capacity!=null?(" · "+boxesUsed+"/"+ALLOC_META.driver_capacity+t("cap_boxes_suffix")):"";
   var fallbackNote=ALLOC_META&&ALLOC_META.used_fallback_areas?t("fallback_note"):"";
   document.getElementById("alloc-areas").textContent=fams.length
-    ?t("areas_prefix")+areas.slice(0,5).join(", ")+(areas.length>5?t("more_suffix_pre")+(areas.length-5)+t("more_suffix_post"):"")+capTxt+fallbackNote
+    ?t("areas_prefix")+areas.slice(0,5).join(", ")+(areas.length>5?t("more_suffix_pre")+(areas.length-5)+t("more_suffix_post"):"")+fallbackNote
     :t("no_friends_available_long");
   document.getElementById("alloc-list").innerHTML=fams.length===0
     ?'<div style="text-align:center;padding:20px 24px;font-size:13px;color:var(--muted);font-weight:500">'+t("no_friends_available_short")+'</div>'
