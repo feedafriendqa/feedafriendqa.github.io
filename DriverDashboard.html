@@ -1568,6 +1568,33 @@ function renderFamLoads(){
 }
 async function selectFamLoad(id){SEL_LOAD=id;await loadTrips();showFamilies();}
 
+// Room left in the car: offer to top up this load instead of starting another.
+var ADDING=false;
+function renderAddBox(rows){
+  var old=document.getElementById("add-box-btn");if(old)old.remove();
+  var el=document.getElementById("fams-loads");
+  if(!el||!AT||!DP||AT.status!=="confirmed")return;
+  // The server adds to the newest confirmed load of the same collection slot.
+  var newest=ACT_LOADS.filter(function(x){return x.status==="confirmed"&&x.pickup_slot===AT.pickup_slot;}).sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);})[0];
+  if(!newest||newest.id!==AT.id)return;
+  var used=rows.reduce(function(s,r){var h=(r.food_box_applications||{}).household_size;return s+(h?Math.ceil(h/4):1);},0);
+  var free=(DP.boxes_capacity||0)-used;
+  if(free<=0)return;
+  var b=document.createElement("button");
+  b.id="add-box-btn";b.className="cta";b.style.cssText="margin:4px 16px 12px;width:calc(100% - 32px)";
+  b.textContent=L2("+ Add "+free+" more "+(free===1?"box":"boxes")+" to this load","+ أضف "+free+" صندوق إلى هذه الحمولة");
+  b.onclick=function(){addToLoad(free);};
+  el.appendChild(b);
+}
+function addToLoad(free){
+  ADDING=true;NEWLOAD=false;NOFILL=false;PICK_SLOT=AT.pickup_slot||"standard";TRIPCAP=free;
+  SELAREAS=((AT.areas&&AT.areas.length?AT.areas:DP.location_preferences)||[]).slice();
+  document.getElementById("pnl-fams").style.display="none";
+  document.getElementById("pnl-alloc").style.display="block";
+  window.scrollTo(0,0);
+  loadAlloc();
+}
+
 async function showFamilies(){
   renderFamLoads();
   document.getElementById("pnl-active").style.display="none";
@@ -1598,6 +1625,7 @@ async function showFamilies(){
   },0);
   renderHeroTotals(rows);
   await loadOwnFamIds();
+  renderAddBox(rows);
   if(rows.length===0){
     listEl.innerHTML='<div style="text-align:center;padding:20px 24px;font-size:13px;color:var(--muted);font-weight:600">'+t("no_deliveries_found_p1")+(AT.boxes_count||"?")+t("no_deliveries_found_p2")+'</div>';
     var rc=document.getElementById("route-card"); if(rc)rc.style.display="none";
@@ -2339,7 +2367,7 @@ async function completeTrip(){
 }
 
 function anotherTrip(){
-  NEWLOAD=true;PICK_SLOT="standard";
+  NEWLOAD=true;PICK_SLOT="standard";ADDING=false;
   document.getElementById("pnl-none").style.display="none";
   document.getElementById("pnl-active").style.display="none";
   showAreasStep();
@@ -2626,7 +2654,7 @@ async function continueToAlloc(){
 function backToAreas(){
   stopHoldCountdown();
   document.getElementById("pnl-alloc").style.display="none";
-  showAreasStep();
+  if(ADDING){ADDING=false;showFamilies();}else{showAreasStep();}
   // Best-effort — frees this driver's held families immediately instead of
   // making other drivers wait out the full 10-minute natural expiry.
   fetch(EDGE,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"release_driver_hold",driver_email:CU.email})}).catch(function(){});
@@ -2784,7 +2812,7 @@ async function confirmAlloc(){
       return;
     }
     stopHoldCountdown();
-    NEWLOAD=false;SEL_LOAD=d.trip_id;
+    NEWLOAD=false;ADDING=false;SEL_LOAD=d.trip_id;
     var lostCount=(d.lost_ids||[]).length;
     AT={id:d.trip_id,boxes_count:d.boxes,status:"confirmed",trip_date:d.trip_date};
     await loadTrips();
