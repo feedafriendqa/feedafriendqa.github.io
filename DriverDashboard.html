@@ -2661,6 +2661,32 @@ function backToAreas(){
 }
 
 // ── ALLOCATION (full reshuffle) ──────────────────────────────────────────
+// Matches in the chosen areas first. If nothing there fits the space left
+// (e.g. only bigger families remain), fill the gap from other areas.
+async function poolFetch(exclude,cap){
+  var ask=async function(areas,skip,room){
+    var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_driver_boxes",driver_email:CU.email,areas:areas,exclude_ids:skip,capacity_override:room})});
+    return await r.json();
+  };
+  var d=await ask(SELAREAS,exclude,cap);
+  var got=d.families||[];
+  var room=(d.driver_capacity!=null?d.driver_capacity:cap||0)-got.reduce(function(s,f){return s+(f.boxes_needed||1);},0);
+  if(d.error||room<=0||cap===0)return d;
+  try{
+    var a=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_available_areas"})});
+    var all=((await a.json()).areas||[]).map(function(x){return x.area;});
+    if(!all.length)return d;
+    var e=await ask(all,exclude.concat(got.map(function(f){return f.id;})),room);
+    var extra=e.families||[];
+    if(extra.length){
+      extra.forEach(function(f){if(SELAREAS.indexOf(f.area)<0){f.outside_selected_areas=true;d.used_fallback_areas=true;}});
+      d.families=got.concat(extra);
+      d.held_until=d.held_until||e.held_until;
+    }
+  }catch(err){}
+  return d;
+}
+
 async function loadAlloc(){
   KEPT={};REMOVED=[];DESELECTED={};ALLOC_META=null;
   document.getElementById("alloc-n").textContent="…";document.getElementById("alloc-boxes").textContent="…";
@@ -2668,8 +2694,7 @@ async function loadAlloc(){
   document.getElementById("alloc-list").innerHTML='<div class="loading" style="padding:20px"><div class="spin"></div></div>';
   document.getElementById("confirm-btn").disabled=false;document.getElementById("confirm-btn").textContent=t("confirm_these");
   try{
-    var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_driver_boxes",driver_email:CU.email,areas:SELAREAS,exclude_ids:getReleasedIds(),capacity_override:(NOFILL?0:TRIPCAP)})});
-    var d=await r.json();
+    var d=await poolFetch(getReleasedIds(),(NOFILL?0:TRIPCAP));
     ALLOC_META=d;
     (d.families||[]).forEach(function(f){KEPT[f.id]=f;});
     startHoldCountdown(d.held_until);
@@ -2776,8 +2801,7 @@ async function rematchRemoved(){
   try{
     REMOVED.forEach(function(id){if(SKIPPED.indexOf(id)<0)SKIPPED.push(id);});
     var fetchMore=async function(skip){
-      var r=await fetch(EDGE_POOL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"get_driver_boxes",driver_email:CU.email,areas:SELAREAS,exclude_ids:getReleasedIds().concat(Object.keys(KEPT),skip),capacity_override:remainingCap})});
-      return await r.json();
+      return await poolFetch(getReleasedIds().concat(Object.keys(KEPT),skip),remainingCap);
     };
     var d=await fetchMore(SKIPPED);
     // Seen everyone that fits: start the list over, leaving out only the ones just removed.
