@@ -350,6 +350,7 @@ body.lang-ar .alt-contact-actions{text-align:left}
   <div class="dash-stack" id="pnl-fams" style="display:none;padding-bottom:24px">
     <div class="back-row"><button class="back-btn" onclick="showDashMain()" data-en="← Back" data-ar="→ رجوع">← Back</button></div>
     <div class="dash-hero"><img class="login-logo" alt="Feed a Friend"><div class="login-title" id="fam-count-lbl" data-en="Your deliveries" data-ar="توصيلاتك">Your deliveries</div><div class="login-sub" data-en="Tap a card once it's dropped off" data-ar="اضغط على البطاقة بعد التوصيل">Tap a card once it's dropped off</div><div class="hero-totals" id="hero-totals" style="display:none"></div></div>
+    <div id="fams-loads"></div>
     <div class="card" id="route-card">
       <div class="lbl" style="margin-bottom:8px" data-en="Plan your route" data-ar="خطّط مسارك">Plan your route</div>
       <select id="route-start-sel" class="inp" style="margin-bottom:10px"><option value="" data-en="Choose a starting point…" data-ar="اختر نقطة البداية…">Choose a starting point…</option></select>
@@ -1547,7 +1548,24 @@ function dismissNotice(id){
   if(document.getElementById("pnl-fams").style.display==="block")showFamilies();
 }
 
+// Day/time of each load on the deliveries screen, so there's no need to go back.
+function renderFamLoads(){
+  var el=document.getElementById("fams-loads");if(!el||!AT)return;
+  var loads=ACT_LOADS.length?ACT_LOADS:[AT],loc=LANG==="ar"?"ar-QA":"en-GB";
+  var h=loads.map(function(x){
+    var on=x.id===AT.id,n=ALL_LOADS.findIndex(function(y){return y.id===x.id;})+1;
+    var day=x.trip_date?new Date(String(x.trip_date).slice(0,10)+"T00:00:00").toLocaleDateString(loc,{weekday:"long",day:"numeric",month:"long"}):"";
+    return '<button onclick="selectFamLoad(\''+x.id+'\')" style="display:block;width:100%;text-align:start;font-family:inherit;border:2px solid '+(on?'#d9a441':'transparent')+';background:#fff;color:#1f5a2e;border-radius:14px;padding:11px 14px;margin-bottom:8px;font-size:13px;line-height:1.5">'
+      +'<b style="font-size:14px">'+(loads.length>1||ALL_LOADS.length>1?L2("Load ","الرحلة ")+n+' · ':'')+day+'</b><br>'+slotTime(x)+(x.pickup_slot==="self_collect"?L2(" · self-collection"," · استلام ذاتي"):"")+' · '+x.boxes_count+L2(x.boxes_count===1?" stop":" stops"," توصيلة")+'</button>';
+  }).join("");
+  var left=COPT?COPT.max_loads-COPT.loads_used:0;
+  if(left>0)h+='<button class="out-btn" style="margin:0 0 4px;width:100%" onclick="anotherTrip()">'+L2("+ Add another load ("+left+" left)","+ أضف حمولة أخرى (المتبقي "+left+")")+'</button>';
+  el.innerHTML='<div style="margin:0 16px 14px">'+h+'</div>';
+}
+async function selectFamLoad(id){SEL_LOAD=id;await loadTrips();showFamilies();}
+
 async function showFamilies(){
+  renderFamLoads();
   document.getElementById("pnl-active").style.display="none";
   document.getElementById("pnl-fams").style.display="block";
   var listEl=document.getElementById("fams-list");
@@ -2760,7 +2778,8 @@ async function confirmAlloc(){
     AT={id:d.trip_id,boxes_count:d.boxes,status:"confirmed",trip_date:d.trip_date};
     await loadTrips();
     document.getElementById("pnl-alloc").style.display="none";
-    document.getElementById("pnl-active").style.display="block";
+    await showFamilies();
+    window.scrollTo(0,0);
     if(lostCount>0){
       // Confirmed, but fewer than requested — be upfront about the gap
       // rather than silently showing a smaller number with no explanation.
