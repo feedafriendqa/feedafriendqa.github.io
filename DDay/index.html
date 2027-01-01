@@ -215,7 +215,8 @@ async function startSession(session){
     $('lb').textContent='Sign in →';$('lb').disabled=false;return;
   }
   var me=await sb.rpc('dist_me');ME=me.data||session.user.email;
-  $('me').textContent=ME;
+  var ro=await sb.rpc('dist_my_roles');if(ro.data)ROLES=ro.data;
+  $('me').textContent=ME+' · '+(ROLES.lead?'Full access':[ROLES.gate&&'Gate',ROLES.desk&&'Check-in desk',ROLES.load&&'Loading'].filter(Boolean).join(' + ')||'View only');
   $('login').style.display='none';$('app').style.display='block';
   await refresh(true);
   clearInterval(TIMER);TIMER=setInterval(function(){refresh(false);},15000);
@@ -324,7 +325,7 @@ function render(){
     $('hint').textContent=HINTS[TAB];
     html=list.length?'<div class="trips-grid">'+list.map(tripCard).join('')+'</div>':'<div class="empty">Nothing here.</div>';
   }
-  var y=window.scrollY;$('list').innerHTML=html;window.scrollTo(0,y);
+  var y=window.scrollY;$('list').innerHTML=html;applyRoles();window.scrollTo(0,y);
 }
 
 function tripCard(t){
@@ -434,11 +435,47 @@ function heldCard(x){
   return h+'</div></div>';
 }
 
+/* ---------- roles ---------- */
+var ROLES={lead:false,gate:false,desk:false,load:false};
+function canDo(a,v,tid){
+  if(ROLES.lead||a==='tab'||a==='toggle'||a==='tnote')return true;
+  if(a==='arrive'||a==='desk')return ROLES.gate;
+  if(a==='stop'||a==='checked'||a==='notyet')return ROLES.desk;
+  if(a==='loaded'||a==='departed'||a==='selfdone')return ROLES.load;
+  if(a==='undo')return v==='arrived'?ROLES.gate:v==='desk'?(ROLES.gate||ROLES.desk):v==='checked'?ROLES.desk:ROLES.load;
+  return false; /* remove, put back, assign, release, move, message, undo departed: lead only */
+}
+function applyRoles(){
+  Array.prototype.forEach.call($('list').querySelectorAll('[data-act]'),function(el){
+    var a=el.getAttribute('data-act');
+    if(canDo(a,el.getAttribute('data-v')))return;
+    if(el.classList.contains('th')){el.setAttribute('data-act','toggle');var g=el.querySelector('.go-q');if(g){g.className='chev';g.textContent='›';}}
+    else if(a==='restore'&&el.classList.contains('on-r')){el.removeAttribute('data-act');el.disabled=true;el.textContent='✕ Box removed';}
+    else if(a==='move'&&el.classList.contains('on-o')){el.removeAttribute('data-act');el.disabled=true;el.textContent=el.textContent.split(' · ')[0];}
+    else el.remove();
+  });
+}
+function askFirst(a,tid,v){
+  var t=(BOARD.trips||[]).filter(function(x){return x.id===tid;})[0],n=t?(t.contact||t.driver):'this driver';
+  var q={arrive:'Move '+n+' into the queue?\n\nThis marks them as here and their app updates.',
+    desk:'Call '+n+' to the check-in desk?\n\nTheir app updates.',
+    checked:'Finish the check-in for '+n+'?\n\nThe car goes to the loaders.',
+    loaded:'Is '+n+'’s car loaded AND gone?\n\nThis marks both and moves them to Departed.',
+    departed:'Has '+n+' left?',
+    selfdone:'Has '+n+' collected all their boxes?',
+    undo:'Undo this step for '+n+'?',
+    undoleft:'Undo departed for '+n+'?',
+    move:'Move this family to trip '+v+'?\n\nThe driver gets a notice.'}[a];
+  return !q||confirm(q);
+}
+
 /* ---------- actions ---------- */
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),t=el.getAttribute('data-t'),aid=el.getAttribute('data-a'),v=el.getAttribute('data-v');
   if(el.tagName==='A')return;
+  if(!canDo(a,v))return toast('Your role cannot do this.',true);
+  if(!askFirst(a,t,v))return;
   if(a==='tab')return setTab(v);
   if(a==='toggle'){var card=$('trip-'+t);var now=!card.classList.contains('open');OPEN[t]=now;card.classList.toggle('open',now);return;}
   if(a==='arrive')return mark(t,'arrived',false,el);
