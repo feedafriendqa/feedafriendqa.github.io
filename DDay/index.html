@@ -172,7 +172,7 @@ var ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 var sb=supabase.createClient(SUPABASE_URL,ANON_KEY);
 
 var LM={}, BOARD=null, ROUND_ID=null, ROUNDS_LOADED=false, TAB='queue', OPEN={}, BUSY=false, TIMER=null, ME='';
-var TABS=[['outside','At the gates'],['queue','Queue'],['desk','Check-in desk'],['ready','Ready to load'],['departed','Departed'],['expected','Not here yet'],['held','Held boxes'],['unassigned','No driver'],['all','All']];
+var TABS=[['outside','At the gates'],['queue','Queue'],['desk','Check-in desk'],['ready','Ready to load'],['departed','Departed'],['expected','Not here yet'],['held','Held boxes'],['unassigned','No driver'],['realloc','Reallocate'],['all','All']];
 var HINTS={
   outside:'Drivers who tapped "I\'m at the gates" in their app (location-checked, within 400 m), in the order they tapped. Look for the car, then tap the driver to move them to the queue.',
   expected:'Drivers who have not arrived. If someone is at the gate without having tapped the button, you can still mark them as arrived here.',
@@ -183,6 +183,7 @@ var HINTS={
   departed:'Drivers who have loaded and left. Nothing more to do here.',
   unassigned:'Confirmed families with no driver yet. They are not on any car, so they are not in the other tabs.',
   held:'Boxes taken out of a car at check-in. They stay at base until the family replies or someone else takes them.',
+  realloc:'Boxes that came back. Tap Give to a family once the box is in their hands: it counts on their allowance straight away.',
   all:''
 };
 
@@ -281,6 +282,8 @@ async function loadRounds(){
 }
 function pickRound(id){ROUND_ID=id;OPEN={};refresh(true);}
 function onSearch(){render();}
+setInterval(function(){if(ROLES.lead&&BOARD&&BOARD.round)loadRealloc();},20000);
+setTimeout(function(){loadRealloc(true);},2500);
 function setTab(t){TAB=t;render();window.scrollTo(0,0);}
 function render(){
   if(!BOARD)return;
@@ -303,9 +306,9 @@ function render(){
   $('stats').innerHTML=[['No driver',unBoxes+(unBoxes===1?' box':' boxes'),'unassigned'],['Outside gates',by.outside.length,'outside'],['In queue',by.queue.length,'queue'],['At desk',by.desk.length,'desk'],['Ready to load',by.ready.length,'ready'],['Departed',by.departed.length,'departed'],['Boxes left',(totalBoxes-leftBoxes)+' of '+totalBoxes,'all'],['Held at base',heldCount,'held']]
     .map(function(x){return '<div class="stat'+(TAB===x[2]&&x[0]!=='Boxes left'?' on':'')+'" data-act="tab" data-v="'+x[2]+'"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>';}).join('');
   $('barfill').style.width=(totalBoxes?Math.round(leftBoxes*100/totalBoxes):0)+'%';
-  var counts={self:by.self.length,outside:by.outside.length,expected:by.expected.length,queue:by.queue.length,desk:by.desk.length,ready:by.ready.length,loaded:by.loaded.length,departed:by.departed.length,held:heldCount,unassigned:UN.length,all:trips.length};
+  var counts={self:by.self.length,outside:by.outside.length,expected:by.expected.length,queue:by.queue.length,desk:by.desk.length,ready:by.ready.length,loaded:by.loaded.length,departed:by.departed.length,held:heldCount,unassigned:UN.length,all:trips.length,realloc:RB.reduce(function(a,x){return a+boxesLeft(x);},0)};
   if(by.self.length&&!TABS.some(function(x){return x[0]==='self';})){TABS.push(['self','Self-collect']);HINTS.self='Saturday self-collection. Drivers mark their own load collected, or you can do it here.';}
-  $('tabs').innerHTML=TABS.map(function(x){
+  $('tabs').innerHTML=TABS.filter(function(x){return x[0]!=='realloc'||ROLES.lead;}).map(function(x){
     return '<button class="tab'+(TAB===x[0]?' on':'')+((x[0]==='held'&&counts.held)||(x[0]==='outside'&&counts.outside)?' alert':'')+'" data-act="tab" data-v="'+x[0]+'">'+x[1]+'<em>'+counts[x[0]]+'</em></button>';
   }).join('');
   var q=$('q').value.trim();
@@ -317,6 +320,10 @@ function render(){
   }else if(TAB==='unassigned'){
     $('hint').textContent=HINTS.unassigned;
     html=UN.length?UN.map(unCard).join(''):'<div class="empty">Every family has a driver.</div>';
+  }else if(TAB==='realloc'&&ROLES.lead){
+    $('hint').textContent=HINTS.realloc;
+    html=RB.length?RB.map(reallocCard).join(''):'<div class="empty">No returned boxes.</div>';
+    loadRealloc();
   }else if(TAB==='held'){
     $('hint').textContent=HINTS.held;
     html=held.length?held.map(heldCard).join(''):'<div class="empty">No boxes have been removed.</div>';
@@ -435,6 +442,55 @@ function heldCard(x){
   return h+'</div></div>';
 }
 
+/* ---------- reallocate returned boxes (lead only) ---------- */
+var RB=[],RB_ROUND=null,RB_AT=0;
+function boxesLeft(x){return x.boxes-(x.given||[]).reduce(function(a,g){return a+g.boxes;},0);}
+async function loadRealloc(force){
+  if(!ROLES.lead||!BOARD||!BOARD.round)return;
+  var id=BOARD.round.id;
+  if(!force&&RB_ROUND===id&&Date.now()-RB_AT<10000)return;
+  RB_ROUND=id;RB_AT=Date.now();
+  var res=await sb.rpc('dist_realloc_list',{p_round:id});
+  if(res.error){toast(res.error.message,true);return;}
+  RB=res.data||[];render();
+}
+function reallocCard(x){
+  var left=boxesLeft(x);
+  var h='<div class="held"><div class="stop-name">'+esc(x.name)+'</div><div class="stop-meta">'+x.boxes+' box'+(x.boxes===1?'':'es')+' · was with '+esc(x.driver)+'</div><div><span class="pill r">'+esc(x.reason||'Not delivered')+'</span>'+(left?'<span class="pill n">'+left+' to give</span>':'<span class="pill b">All given</span>')+'</div>';
+  (x.given||[]).forEach(function(g){h+='<div class="stop-meta">✓ '+g.boxes+' given to <b>'+esc(g.name)+'</b> <button class="chip" data-act="unrealloc" data-a="'+g.id+'">Undo</button></div>';});
+  if(left)h+='<div class="stop-btns"><button class="chip gr" data-act="realloc" data-a="'+x.app+'">👤 Give to a family</button></div>';
+  return h+'</div>';
+}
+function openRealloc(app){
+  var x=RB.filter(function(y){return y.app===app;})[0];if(!x)return;
+  openModal('<h2>Give to a family</h2><p>From '+esc(x.name)+' · '+boxesLeft(x)+' box(es) left. Search by name or area.</p><input id="rq" class="search" placeholder="Name or area" oninput="searchRealloc(\''+app+'\')"><div id="rres"></div><div class="mrow"><button class="btn ghost" onclick="closeModal()">Cancel</button></div>');
+}
+var RQT=null,RFOUND=[];
+function searchRealloc(app){
+  clearTimeout(RQT);
+  RQT=setTimeout(async function(){
+    var q=$('rq');if(!q)return;
+    var res=await sb.rpc('dist_realloc_search',{p_round:BOARD.round.id,p_q:q.value});
+    if(res.error){toast(res.error.message,true);return;}
+    RFOUND=res.data||[];
+    if($('rres'))$('rres').innerHTML=RFOUND.map(function(f,i){return '<div class="stop-meta" style="margin:8px 0"><b>'+esc(f.name)+'</b> · '+esc(f.area||'')+' · family of '+f.boxes+' box(es) · had '+f.received+' · '+esc(f.status)+' <button class="chip gr" onclick="giveRealloc(\''+app+'\','+i+')">Give</button></div>';}).join('')||(q.value.trim().length>1?'<div class="stop-meta">No match.</div>':'');
+  },300);
+}
+async function giveRealloc(app,i){
+  var x=RB.filter(function(y){return y.app===app;})[0],f=RFOUND[i];if(!x||!f)return;
+  var n=Math.min(boxesLeft(x),f.boxes);
+  if(!confirm('Give '+n+' box(es) to '+f.name+'?\n\nThis adds to their allowance now.'))return;
+  var res=await sb.rpc('dist_realloc_give',{p_round:BOARD.round.id,p_source:app,p_recipient:f.app,p_boxes:n});
+  if(res.error){toast(res.error.message,true);return;}
+  closeModal();toast(n+' box(es) given to '+res.data.family+' ('+res.data.count+' of '+res.data.max+').');await loadRealloc(true);
+}
+async function undoRealloc(id){
+  if(!confirm('Undo this? The box goes back on the list and comes off that family\'s allowance.'))return;
+  var res=await sb.rpc('dist_realloc_undo',{p_id:id});
+  if(res.error){toast(res.error.message,true);return;}
+  toast('Undone');await loadRealloc(true);
+}
+
 /* ---------- roles ---------- */
 var ROLES={lead:false,gate:false,desk:false,load:false};
 function canDo(a,v,tid){
@@ -496,6 +552,8 @@ document.addEventListener('click',function(e){
   if(a==='restore')return restore(aid);
   if(a==='msg')return openMsg(t);
   if(a==='tnote')return openTripNote(t);
+  if(a==='realloc')return openRealloc(aid);
+  if(a==='unrealloc')return undoRealloc(aid);
 });
 async function rpc(fn,args,okMsg){
   BUSY=true;
