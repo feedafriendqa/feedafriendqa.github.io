@@ -1338,38 +1338,10 @@ function renderPastTrip(trip){
 // driver_set_delivery_photo RPC saves the link on the trip_assignments row
 // (the RPC checks the stop is on this driver's trip and is delivered).
 // Doesn't change the delivery itself or re-email the sponsor.
-// "Delivered" message for the driver to send from their own WhatsApp. Same wording
-// as the automatic email (edge function delivered-thankyou), in the friend's language.
-function thanksWaLink(row){
-  var a=row.food_box_applications||{};
-  var wa=String(a.whatsapp||"").replace(/\D/g,"");
-  if(wa.length===8)wa="974"+wa;
-  if(wa.length<10)return "";
-  var ar=String(a.submission_lang||a.preferred_lang||"").toLowerCase().indexOf("ar")===0;
-  var full=(ar?(a.full_name||a.full_name_en):(a.full_name_en||a.full_name))||"";
-  var parts=String(a.preferred_name||full).trim().split(/\s+/);
-  var name=(/^(abdul|abdel|abd|um|umm|abu|عبد|أم|ام|أبو|ابو)$/i.test(parts[0])&&parts[1])?parts[0]+" "+parts[1]:parts[0];
-  var msg=ar?[
-    "السلام عليكم ومرحباً "+name+"،",
-    "تم توصيل صندوق الطعام الخاص بكم من Feed a Friend. نتمنى أن تستمتعوا به أنتم وعائلتكم أو مجموعتكم 💚",
-    "نرجو منكم تخصيص لحظة لشكر كافل صندوقكم، فالله يحب الشاكرين.",
-    "١. ادخلوا إلى www.feedafriend.org/apply\n٢. اضغطوا على \"تحقق من حالتي\"\n٣. أدخلوا رقم الهوية ورقم الواتساب\n٤. اضغطوا على \"كتابة رسالة شكر 💌\"",
-    "جعل الله لكم من بعد العسر يسراً. آمين",
-    "مع أطيب التحيات،\nفريق Feed a Friend"
-  ]:[
-    "Assalamu alaikum and hello "+name+",",
-    "Your Feed a Friend food box has been delivered. We hope you and your family or group enjoy it 💚",
-    "Please take a moment to thank your box sponsor. Allah loves those who are grateful.",
-    "1. Go to www.feedafriend.org/apply\n2. Tap \"Check my status\"\n3. Enter your QID and WhatsApp number\n4. Tap \"Write a thank-you 💌\"",
-    "May you find ease in your hardship. Ameen",
-    "Kind regards,\nThe Feed a Friend Team"
-  ];
-  return '<a class="next-link" style="display:block;text-align:center;margin:8px 0" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent(msg.join("\n\n"))+'">'+(LANG==="ar"?"💬 إرسال رسالة «تم التوصيل» (واتساب)":"💬 Send delivered message (WhatsApp)")+'</a>';
-}
 function latePhotoBlock(row){
   var has=!!row.delivery_photo_path;
   var noteVal=String((row.food_box_applications&&row.food_box_applications.driver_notes)||row.driver_notes||"").replace(/</g,"&lt;");
-  return thanksWaLink(row)+'<div class="fam-row"><span class="fam-ic">📷</span><div style="flex:1"><div class="fam-lbl" id="lp-lbl-'+row.id+'">'+t(has?"late_photo_replace_label":"late_photo_label")+'</div>'
+  return '<div class="fam-row"><span class="fam-ic">📷</span><div style="flex:1"><div class="fam-lbl" id="lp-lbl-'+row.id+'">'+t(has?"late_photo_replace_label":"late_photo_label")+'</div>'
     +'<input type="file" accept="image/*" class="fam-photo-inp" id="lp-inp-'+row.id+'" data-app="'+(row.application_id||"")+'" onchange="uploadLatePhoto(\''+row.id+'\')">'
     +'<div class="fam-photo-preview" id="lp-prev-'+row.id+'">'+(has?'<img src="'+row.delivery_photo_path+'" alt="'+t("delivery_photo_preview_alt")+'">':"")+'</div>'
     +'<div class="late-photo-status" id="lp-st-'+row.id+'"></div></div></div>'
@@ -1422,7 +1394,7 @@ async function togglePastPhotos(tripId){
   if(list.style.display!=="none"){list.style.display="none";btn.textContent=t("past_add_photos");return;}
   list.style.display="block";btn.textContent=t("past_hide_photos");
   list.innerHTML='<div class="loading"><div class="spin"></div></div>';
-  var r=await sb.from("trip_assignments").select("id,application_id,status,delivery_photo_path,food_box_applications(full_name_en,full_name,preferred_name,whatsapp,submission_lang,preferred_lang,driver_notes)").eq("trip_id",tripId).eq("status","delivered");
+  var r=await sb.from("trip_assignments").select("id,application_id,status,delivery_photo_path,food_box_applications(full_name_en,full_name,driver_notes)").eq("trip_id",tripId).eq("status","delivered");
   if(r.error){list.innerHTML='<div class="late-photo-status err">'+t("could_not_load")+'</div>';return;}
   var rows=r.data||[];
   if(!rows.length){list.innerHTML='<div class="late-photo-status">'+t("past_no_delivered")+'</div>';return;}
@@ -1631,7 +1603,7 @@ async function showFamilies(){
   listEl.innerHTML='<div class="loading"><div class="spin"></div></div>';
   var dvEl=document.getElementById("fams-delivered");if(dvEl)dvEl.innerHTML="";
   var r=await sb.from("trip_assignments")
-    .select("*,food_box_applications(full_name_en,full_name,whatsapp,zone,street,building,unit,area,diaper_size,formula,household_size,nationality,submission_lang,preferred_lang,preferred_name,driver_notes,qid_number,lat,lng,food_box_members(diaper_size,needs_formula,dob,diaper_exception))")
+    .select("*,food_box_applications(full_name_en,full_name,whatsapp,zone,street,building,unit,area,diaper_size,formula,household_size,nationality,submission_lang,driver_notes,qid_number,lat,lng,food_box_members(diaper_size,needs_formula,dob,diaper_exception))")
     .eq("trip_id",AT.id).neq("status","cancelled");
   // r.data can come back [] either because the trip genuinely has no rows,
   // or because RLS quietly filtered everything out (Postgres returns an
